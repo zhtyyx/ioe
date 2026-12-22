@@ -21,14 +21,15 @@
 <table align="center">
   <tr>
     <td width="65%">
-      <strong>✉️ 联系作者</strong><br />
-      交流使用体验、反馈问题，或讨论二次开发。<br /><br />
-      <a href="mailto:zhtyyx@gmail.com">zhtyyx@gmail.com</a><br />
-      <a href="https://github.com/zhtyyx/ioe/issues">问题反馈</a>
+      <strong>💼 定制开发与技术合作（作者：张浩田）</strong><br />
+      如需 <strong>多门店隔离、企业私有化部署、进销存二次开发</strong>，或正在找资深全栈工程师按项目/兼职落地 <strong>企业官网、微信小程序、定制业务系统、硬件数据后台与实用 AI 功能</strong>，欢迎直接联系：<br /><br />
+      📧 邮箱：<a href="mailto:zhtyyx@gmail.com">zhtyyx@gmail.com</a><br />
+      🌐 主页与作品：<a href="https://xianist.com/">xianist.com</a> · <a href="https://shibei.xianist.com/">拾贝 AI</a><br />
+      🐛 开源问题反馈：<a href="https://github.com/zhtyyx/ioe/issues">GitHub Issues</a>
     </td>
     <td width="35%" align="center">
       <a href="asset/wxqun.png"><img src="asset/wxqun.png" width="128" alt="微信扫码联系" /></a><br />
-      <sub>微信扫码联系</sub>
+      <sub>微信扫码联系（备注需求/公司）</sub>
     </td>
   </tr>
 </table>

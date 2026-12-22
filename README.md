@@ -21,10 +21,11 @@ Products, stock, checkout, and member accounts in one place.
 <table align="center">
   <tr>
     <td width="65%">
-      <strong>✉️ Contact the author</strong><br />
-      Share feedback, report an issue, or discuss customisation.<br /><br />
-      <a href="mailto:zhtyyx@gmail.com">zhtyyx@gmail.com</a><br />
-      <a href="https://github.com/zhtyyx/ioe/issues">Report an issue</a>
+      <strong>💼 Customisation &amp; Engineering Collaboration (Haotian Zhang)</strong><br />
+      Need <strong>multi-store support, private deployment, or IOE customisation</strong>? I also work with teams on a part-time or project basis to build <strong>web portals, custom business systems, hardware/data backends, and practical AI features</strong>.<br /><br />
+      📧 Email: <a href="mailto:zhtyyx@gmail.com">zhtyyx@gmail.com</a><br />
+      🌐 Portfolio: <a href="https://xianist.com/">xianist.com</a> · <a href="https://shibei.xianist.com/">Shibei AI</a><br />
+      🐛 Open-source issues: <a href="https://github.com/zhtyyx/ioe/issues">GitHub Issues</a>
     </td>
     <td width="35%" align="center">
       <a href="asset/wxqun.png"><img src="asset/wxqun.png" width="128" alt="Scan to connect on WeChat" /></a><br />
