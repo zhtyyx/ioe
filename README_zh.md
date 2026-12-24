@@ -6,6 +6,7 @@
 商品、库存、收银和会员，在同一套系统里管理。
 
 <p>
+  <a href="https://github.com/zhtyyx/ioe/actions/workflows/ci.yml"><img src="https://github.com/zhtyyx/ioe/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="Django 自动化测试" /></a>
   <a href="https://github.com/zhtyyx/ioe/stargazers"><img src="https://img.shields.io/github/stars/zhtyyx/ioe?style=flat-square&amp;logo=github&amp;color=2563eb" alt="GitHub stars" /></a>
   <a href="https://github.com/zhtyyx/ioe/forks"><img src="https://img.shields.io/github/forks/zhtyyx/ioe?style=flat-square&amp;logo=github&amp;color=2563eb" alt="GitHub forks" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License: MIT" /></a>

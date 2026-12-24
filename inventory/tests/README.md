@@ -1,6 +1,6 @@
 # 单店版业务与权限回归
 
-在项目根目录安装 requirements.txt 中的依赖后运行。仓库的镜像发布工作流会用相同的 Django 配置自动发现测试。
+在项目根目录安装 requirements.txt 中的依赖后运行。[Django tests](../../.github/workflows/ci.yml) 在每次推送和向 main 提交 PR 时，使用 Python 3.12 运行完整测试集。镜像发布工作流还会用相同配置在容器内复跑。
 
 ```sh
 python manage.py test --settings=inventory.test_settings --noinput
