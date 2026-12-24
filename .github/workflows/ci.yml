@@ -35,4 +35,11 @@ jobs:
         run: python -m pip install -r requirements.txt
 
       - name: Run Django test suite
-        run: python manage.py test --settings=inventory.test_settings --noinput
+        run: |
+          # Expected permission and rollback tracebacks trigger false annotations on successful runs.
+          log="$RUNNER_TEMP/django-tests.log"
+          if ! python manage.py test --settings=inventory.test_settings --noinput > "$log" 2>&1; then
+            cat "$log"
+            exit 1
+          fi
+          sed -n '/^Ran [0-9]/,/^OK/p' "$log" | tee -a "$GITHUB_STEP_SUMMARY"
