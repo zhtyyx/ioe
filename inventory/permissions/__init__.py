@@ -4,7 +4,9 @@ Permission handling module for the inventory system.
 
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
-from django.db import models
+from django.db import transaction
+
+from inventory.models import InventoryCheck, Sale, SystemConfig
 
 # 导入装饰器
 from .decorators import (
@@ -93,28 +95,23 @@ ROLES = {
     },
 }
 
+@transaction.atomic
 def setup_permissions():
-    """Set up all permissions and groups."""
-    # Create all custom permissions
-    for model in [
-        'inventory', 'product', 'sale', 'member', 'report', 'inventorycheck'
-    ]:
-        content_type = ContentType.objects.get_for_model(models.Model)
-        
-        for codename, name in PERMISSIONS.items():
-            if codename.split('_')[1] == model:
-                Permission.objects.get_or_create(
-                    codename=codename,
-                    name=name,
-                    content_type=content_type,
-                )
-    
-    # Create groups and assign permissions
-    for role_key, role_info in ROLES.items():
-        group, created = Group.objects.get_or_create(name=role_info['name'])
-        
-        # Get all permissions for this role
-        permissions = Permission.objects.filter(codename__in=role_info['permissions'])
-        
-        # Assign permissions to group
-        group.permissions.set(permissions) 
+    """Bind each store role to Django permissions after migrations."""
+    # Django creates the standard model permissions. Reports have no table of
+    # their own, so their two application-level permissions live on SystemConfig.
+    for model, codes in (
+        (InventoryCheck, ('perform_inventory_check', 'approve_inventory_check')),
+        (Sale, ('void_sale',)),
+        (SystemConfig, ('view_reports', 'export_reports')),
+    ):
+        content_type = ContentType.objects.get_for_model(model)
+        for code in codes:
+            Permission.objects.get_or_create(
+                content_type=content_type, codename=code, defaults={'name': PERMISSIONS[code]},
+            )
+
+    permissions = Permission.objects.filter(content_type__app_label='inventory')
+    for role in ROLES.values():
+        group, _ = Group.objects.get_or_create(name=role['name'])
+        group.permissions.set(permissions.filter(codename__in=role['permissions']))

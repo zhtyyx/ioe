@@ -170,6 +170,7 @@ def barcode_scan(request):
     """条码扫描页面，用于测试条码功能"""
     return render(request, 'inventory/barcode/barcode_scan.html')
 
+@login_required
 def product_by_barcode(request, barcode):
     """根据条码查询商品信息的API"""
     try:
@@ -368,6 +369,7 @@ def barcode_template(request):
     messages.info(request, "条码模板设置功能已停用，因为您的商品已有条码。")
     return redirect('product_list')  # 重定向到商品列表页面
 
+@login_required
 def product_search_api(request):
     """通过名称或其他字段搜索商品API"""
     query = request.GET.get('query', '')

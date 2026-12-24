@@ -113,16 +113,18 @@ class BusinessIntegrityTests(TestCase):
 class LogDownloadIntegrityTests(TransactionTestCase):
 
     def test_log_download_works(self):
-        from inventory.views.system import log
+        from django.conf import settings
         user = User.objects.create_superuser('logscan', 'logscan@example.com', 'password')
         self.client.force_login(user)
-        directory = Path(log.__file__).resolve().parents[3] / 'logs'
+        directory = Path(settings.LOG_DIR)
         directory.mkdir(exist_ok=True)
-        path = directory / 'scan-review.log'
-        path.write_text('test log')
+        with tempfile.NamedTemporaryFile(dir=directory, suffix='.log', delete=False) as stream:
+            stream.write(b'test log')
+            path = Path(stream.name)
         self.addCleanup(path.unlink, missing_ok=True)
         response = self.client.get(reverse('download_log_file', args=[path.name]))
         self.assertEqual(response.status_code, 200, 'Invalid content-type audit FK prevents log download')
+        self.assertEqual(b''.join(response.streaming_content), b'test log')
 
 class PaymentAndInventoryEdgeTests(TestCase):
     setUp = BusinessIntegrityTests.setUp

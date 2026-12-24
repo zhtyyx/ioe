@@ -1,6 +1,8 @@
 """
 库存管理视图
 """
+from datetime import date
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse
@@ -89,22 +91,13 @@ def inventory_transaction_list(request):
             Q(notes__icontains=search_query)
         )
     
-    if date_from:
-        from datetime import datetime
-        try:
-            date_from = datetime.strptime(date_from, '%Y-%m-%d')
-            transactions = transactions.filter(created_at__gte=date_from)
-        except (ValueError, TypeError):
-            pass
-    
-    if date_to:
-        from datetime import datetime, timedelta
-        try:
-            date_to = datetime.strptime(date_to, '%Y-%m-%d') + timedelta(days=1)  # 加一天以包含整天
-            transactions = transactions.filter(created_at__lt=date_to)
-        except (ValueError, TypeError):
-            pass
-    
+    for lookup, value in [('created_at__date__gte', date_from), ('created_at__date__lte', date_to)]:
+        if value:
+            try:
+                transactions = transactions.filter(**{lookup: date.fromisoformat(value)})
+            except ValueError:
+                pass
+
     transactions = transactions.order_by('-created_at')
     
     paginator = Paginator(transactions, 20)  # 每页20条记录

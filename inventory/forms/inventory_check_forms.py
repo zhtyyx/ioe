@@ -149,7 +149,9 @@ class InventoryCheckItemForm(forms.ModelForm):
         
     def clean_actual_quantity(self):
         actual_quantity = self.cleaned_data.get('actual_quantity')
-        if actual_quantity is not None and actual_quantity < 0:
+        if actual_quantity is None:
+            raise forms.ValidationError('请填写实际数量')
+        if actual_quantity < 0:
             raise forms.ValidationError('实际数量不能为负数')
         return actual_quantity
 

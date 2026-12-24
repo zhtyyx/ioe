@@ -1,6 +1,7 @@
 """
 系统日志管理相关视图
 """
+from django.conf import settings
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -76,7 +77,7 @@ def log_list(request):
     
     # 准备文件日志数据
     log_files = []
-    log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), 'logs')
+    log_dir = settings.LOG_DIR
     
     if os.path.exists(log_dir):
         for file_name in os.listdir(log_dir):
@@ -180,7 +181,7 @@ def clear_logs(request):
 @permission_required('is_superuser')
 def view_log_file(request, file_name):
     """查看日志文件内容"""
-    log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), 'logs')
+    log_dir = settings.LOG_DIR
     file_path = os.path.join(log_dir, file_name)
     
     # 安全检查，确保文件名是一个有效的日志文件名
@@ -231,7 +232,7 @@ def view_log_file(request, file_name):
 @permission_required('is_superuser')
 def download_log_file(request, file_name):
     """下载日志文件"""
-    log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), 'logs')
+    log_dir = settings.LOG_DIR
     file_path = os.path.join(log_dir, file_name)
     
     # 安全检查，确保文件名是一个有效的日志文件名
@@ -267,7 +268,7 @@ def download_log_file(request, file_name):
 @permission_required('is_superuser')
 def delete_log_file(request, file_name):
     """删除日志文件"""
-    log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), 'logs')
+    log_dir = settings.LOG_DIR
     file_path = os.path.join(log_dir, file_name)
     
     # 安全检查，确保文件名是一个有效的日志文件名

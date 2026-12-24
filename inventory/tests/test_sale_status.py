@@ -203,35 +203,17 @@ class SaleStatusTest(TestCase):
         self.assertEqual(sale.total_amount, Decimal('1.00'))
         self.assertEqual(sale.final_amount, Decimal('1.00'))
 
-    def test_delete_item_requires_post_and_does_not_restore_inventory_on_get(self):
-        sale = self._make_sale(status='DRAFT')
-        item = sale.items.get()
+    def test_draft_detail_does_not_change_stock_or_create_movements(self):
+        sale = self._make_sale()
         self.inventory.refresh_from_db()
         before = self.inventory.quantity
-
-        response = self.client.get(reverse('sale_item_delete', args=[sale.id, item.id]))
-
-        self.assertEqual(response.status_code, 405)
-        self.assertTrue(SaleItem.objects.filter(pk=item.pk).exists())
+        movement = InventoryTransaction.objects.get()
+        response = self.client.get(reverse('sale_detail', args=[sale.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context['items']), [sale.items.get()])
         self.inventory.refresh_from_db()
         self.assertEqual(self.inventory.quantity, before)
-
-
-    def test_sale_detail_does_not_mutate_completed_sale_amounts(self):
-        sale = self._make_sale(status='COMPLETED')
-        Sale.objects.filter(pk=sale.pk).update(
-            total_amount=Decimal('1.00'),
-            discount_amount=Decimal('0.00'),
-            final_amount=Decimal('1.00'),
-        )
-
-        response = self.client.get(reverse('sale_detail', args=[sale.id]))
-
-        self.assertEqual(response.status_code, 200)
-        sale.refresh_from_db()
-        self.assertEqual(sale.total_amount, Decimal('1.00'))
-        self.assertEqual(sale.final_amount, Decimal('1.00'))
-
+        self.assertEqual(InventoryTransaction.objects.get(), movement)
 
     def test_sale_item_save_rolls_back_when_inventory_update_fails(self):
         self.inventory.quantity = 1

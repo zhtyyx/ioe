@@ -3,13 +3,22 @@
 """
 import csv
 import io
+import secrets
 from datetime import datetime
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
-from django.contrib.auth.models import User
 
 from ..models import Member, MemberLevel, MemberTransaction
+from ..models.member import valid_member_phone
+
+
+def generate_member_id():
+    prefix = f'M{timezone.localdate():%Y%m%d}'
+    while True:
+        number = f'{prefix}{secrets.randbelow(1_000_000):06d}'
+        if not Member.objects.filter(member_id=number).exists():
+            return number
 
 
 def apply_member_balance_change(member, amount, *, mark_recharged=False):
@@ -29,44 +38,24 @@ def apply_member_balance_change(member, amount, *, mark_recharged=False):
     return member
 
 
-def check_and_update_member_level(member):
-    """
-    检查会员积分并根据积分更新会员等级
-    如果会员积分达到更高等级的门槛，自动升级会员等级
-    """
-    # 获取会员当前等级
-    current_level = member.level
-    
-    # 获取所有可能的更高等级
-    higher_levels = MemberLevel.objects.filter(
-        points_threshold__lte=member.points,
-        is_active=True
-    ).order_by('-points_threshold')
-    
-    if higher_levels.exists():
-        highest_eligible_level = higher_levels.first()
-        
-        # 如果有更高的等级，并且不是当前等级，则升级
-        if highest_eligible_level != current_level:
-            old_level_name = current_level.name if current_level else "无等级"
-            
-            # 记录会员等级变更
-            MemberTransaction.objects.create(
-                member=member,
-                transaction_type='LEVEL_CHANGE',
-                points_change=0,
-                balance_change=0,
-                description=f'会员等级升级: {old_level_name} → {highest_eligible_level.name}',
-                created_by=member.created_by  # 使用会员的创建者作为操作者
-            )
-            
-            # 更新会员等级
-            member.level = highest_eligible_level
-            member.save(update_fields=['level', 'updated_at'])
-            
-            return True, old_level_name, highest_eligible_level.name
-    
-    return False, None, None
+def check_and_update_member_level(member, operator):
+    """Record a change of level in the same transaction as the points adjustment."""
+    current = member.level
+    eligible = MemberLevel.objects.filter(
+        points_threshold__lte=member.points, is_active=True,
+    ).order_by('-points_threshold', 'priority', 'pk').first()
+    if not eligible or eligible == current:
+        return False, None, None
+
+    upgrade = eligible.points_threshold > current.points_threshold
+    direction = '升级' if upgrade else '降级'
+    MemberTransaction.objects.create(
+        member=member, transaction_type='LEVEL_UPGRADE' if upgrade else 'LEVEL_DOWNGRADE',
+        description=f'会员等级{direction}: {current.name} → {eligible.name}', created_by=operator,
+    )
+    member.level = eligible
+    member.save(update_fields=['level', 'updated_at'])
+    return True, current.name, eligible.name
 
 
 def import_members_from_csv(csv_file, operator):
@@ -84,7 +73,7 @@ def import_members_from_csv(csv_file, operator):
     csv_file.seek(0)
     
     # 读取CSV文件
-    csv_data = csv_file.read().decode('utf-8')
+    csv_data = csv_file.read().decode('utf-8-sig')
     csv_reader = csv.DictReader(io.StringIO(csv_data))
     
     success_count = 0
@@ -107,6 +96,11 @@ def import_members_from_csv(csv_file, operator):
                     failed_count += 1
                     continue
                 
+                if not valid_member_phone(row['phone']):
+                    failed_rows.append((row_num, '请输入11位手机号码'))
+                    failed_count += 1
+                    continue
+
                 # 检查手机号是否已存在
                 if Member.objects.filter(phone=row.get('phone')).exists():
                     skipped_count += 1
@@ -135,14 +129,16 @@ def import_members_from_csv(csv_file, operator):
                     try:
                         points = int(row.get('points'))
                     except ValueError:
-                        points = 0
+                        failed_rows.append((row_num, '积分必须是整数'))
+                        failed_count += 1
+                        continue
                 
                 # 创建会员
                 member = Member.objects.create(
                     name=row.get('name'),
                     phone=row.get('phone'),
                     email=row.get('email', ''),
-                    member_id=row.get('member_id', ''),
+                    member_id=row.get('member_id') or generate_member_id(),
                     level=level,
                     points=points,
                     birthday=birthday,

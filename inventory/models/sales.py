@@ -75,7 +75,7 @@ class SaleItem(models.Model):
     
     def clean(self):
         from django.core.exceptions import ValidationError
-        if self.quantity <= 0:
+        if self.quantity is not None and self.quantity <= 0:
             raise ValidationError('数量必须大于0')
     
     def save(self, *args, **kwargs):

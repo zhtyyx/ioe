@@ -1,4 +1,3 @@
-import re
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.db import models, transaction
@@ -13,14 +12,14 @@ from decimal import Decimal, InvalidOperation
 from inventory.permissions.decorators import permission_required
 
 from ..models import Member, MemberLevel, RechargeRecord, OperationLog, Sale, MemberTransaction
+from ..models.member import valid_member_phone
 from ..forms import MemberForm, MemberLevelForm, RechargeForm, MemberImportForm
 from ..utils import validate_csv
 from ..services import member_service
 
 import csv
 import io
-import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 
 @login_required
@@ -189,10 +188,7 @@ def member_create(request):
             member = form.save(commit=False)
             
             if not member.member_id:
-                current_date = datetime.now().strftime('%Y%m%d')
-                random_suffix = str(uuid.uuid4().int)[:6]  # 使用UUID的前6位数字
-                member.member_id = f'M{current_date}{random_suffix}'
-            
+                member.member_id = member_service.generate_member_id()
             member.created_by = request.user
             member.save()
             
@@ -205,12 +201,7 @@ def member_create(request):
     else:
         form = MemberForm()
         
-        current_date = datetime.now().strftime('%Y%m%d')
-        random_suffix = str(uuid.uuid4().int)[:6]  # 使用UUID的前6位数字
-        default_member_id = f'M{current_date}{random_suffix}'
-        
-        form.fields['member_id'].initial = default_member_id
-        
+        form.fields['member_id'].initial = member_service.generate_member_id()
         try:
             default_level = MemberLevel.objects.filter(is_active=True, is_default=True).first()
             if default_level:
@@ -500,26 +491,21 @@ def member_points_adjust(request, pk):
         
         try:
             points_change = int(points_change)
-            
-            MemberTransaction.objects.create(
-                member=member,
-                transaction_type='POINTS_ADJUST',
-                points_change=points_change,
-                description=description,
-                created_by=request.user
-            )
-            
-            member.points += points_change
-            member.save()
-            
-            member_service.check_and_update_member_level(member)
-            
+        except (ValueError, TypeError):
+            messages.error(request, '积分必须是整数')
+        else:
+            with transaction.atomic():
+                member = get_object_or_404(Member.objects.select_for_update(), pk=pk)
+                MemberTransaction.objects.create(
+                    member=member, transaction_type='POINTS_ADJUST',
+                    points_change=points_change, description=description, created_by=request.user,
+                )
+                member.points += points_change
+                member.save(update_fields=['points', 'updated_at'])
+                member_service.check_and_update_member_level(member, request.user)
             messages.success(request, f'会员积分已调整: {points_change:+d}')
             return redirect('member_detail', pk=member.id)
-            
-        except ValueError:
-            messages.error(request, '积分必须是整数')
-    
+
     return render(request, 'inventory/member/points_adjust.html', {
         'member': member
     })
@@ -619,8 +605,9 @@ def member_balance_adjust(request, pk):
         
         try:
             balance_change = Decimal(balance_change)
-            if not balance_change.is_finite():
-                raise ValueError('余额必须是有限金额')
+            if (not balance_change.is_finite() or balance_change.as_tuple().exponent < -2
+                    or abs(balance_change) >= Decimal('100000000')):
+                raise ValueError('余额必须是有效的金额')
             
             with transaction.atomic():
                 member = get_object_or_404(Member.objects.select_for_update(), pk=pk)
@@ -680,14 +667,14 @@ def member_add_ajax(request):
         if not name or not phone:
             return JsonResponse({'success': False, 'message': '姓名和手机号必须填写'})
         
+        if not valid_member_phone(phone):
+            return JsonResponse({'success': False, 'message': '请输入11位手机号码'})
         if Member.objects.filter(phone=phone).exists():
             return JsonResponse({'success': False, 'message': f'手机号{phone}已被使用'})
         
         try:
-            current_date = datetime.now().strftime('%Y%m%d')
-            random_suffix = str(uuid.uuid4().int)[:6]
-            member_id = f'M{current_date}{random_suffix}'
-            
+            member_id = member_service.generate_member_id()
+
             default_level = MemberLevel.objects.filter(is_active=True, is_default=True).first()
             if not default_level:
                 default_level = MemberLevel.objects.filter(is_active=True).first()

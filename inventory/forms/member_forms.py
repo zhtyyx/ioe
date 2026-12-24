@@ -1,7 +1,7 @@
 from django import forms
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout, Submit, Row, Column, Div
-from ..models.member import Member, MemberLevel, RechargeRecord
+from ..models.member import Member, MemberLevel, RechargeRecord, valid_member_phone
 
 
 class MemberForm(forms.ModelForm):
@@ -47,8 +47,7 @@ class MemberForm(forms.ModelForm):
             raise forms.ValidationError('手机号不能为空')
         
         # 检查格式
-        import re
-        if not re.match(r'^\d{11}$', phone):
+        if not valid_member_phone(phone):
             raise forms.ValidationError('请输入11位手机号码')
         
         # 检查唯一性（排除当前实例）
@@ -105,9 +104,8 @@ class MemberLevelForm(forms.ModelForm):
         is_default = cleaned_data.get('is_default')
         
         # 如果设置为默认等级，检查是否有其他默认等级
-        if is_default and not self.instance.pk:
-            if MemberLevel.objects.filter(is_default=True).exists():
-                self.add_error('is_default', '已存在默认等级，一次只能有一个默认等级')
+        if is_default and MemberLevel.objects.filter(is_default=True).exclude(pk=self.instance.pk).exists():
+            self.add_error('is_default', '已存在默认等级，一次只能有一个默认等级')
         return cleaned_data
 
 

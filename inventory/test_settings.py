@@ -1,6 +1,7 @@
 """Run isolated tests: python manage.py test --settings=inventory.test_settings"""
 
 import atexit
+from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -21,3 +22,7 @@ MEDIA_ROOT = _test_root / 'media'
 BACKUP_ROOT = _test_root / 'backups'
 TEMP_DIR = _test_root / 'temp'
 STATIC_ROOT = _test_root / 'staticfiles'
+LOG_DIR = _test_root / 'logs'
+LOG_DIR.mkdir()
+LOGGING = deepcopy(LOGGING)
+LOGGING['handlers']['file']['filename'] = LOG_DIR / 'inventory.log'

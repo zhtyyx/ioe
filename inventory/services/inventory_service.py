@@ -106,17 +106,18 @@ class InventoryService:
         )
         
         # Check if stock is low and send notification if needed
-        InventoryService.check_stock_level(inventory)
+        InventoryService.check_stock_level(inventory, operator)
         
         return inventory, transaction
     
     @staticmethod
     @log_exception
-    def check_stock_level(inventory):
+    def check_stock_level(inventory, operator):
         """
         Check if stock level is below warning level and send notification if needed.
         
         Args:
+            operator: User responsible for the stock movement
             inventory: The inventory to check
         """
         if inventory.quantity <= inventory.warning_level:
@@ -124,7 +125,7 @@ class InventoryService:
             from inventory.models import OperationLog
             
             OperationLog.objects.create(
-                operator=User.objects.filter(is_superuser=True).first(),
+                operator=operator,
                 operation_type='INVENTORY',
                 details=f"库存预警: {inventory.product.name} 库存数量 ({inventory.quantity}) 低于预警水平 ({inventory.warning_level})",
                 related_object_id=inventory.id,
