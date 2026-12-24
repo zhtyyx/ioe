@@ -47,8 +47,8 @@ Screenshots were refreshed on 2026-10-08 with the current logo and local demo da
 
 | Area | What you can do |
 | --- | --- |
-| 📦 Products & stock | Maintain categories, barcodes, prices, variants, and images; record receipts, withdrawals, adjustments, and low-stock alerts. |
-| 🛒 Checkout | Scan or search for products, adjust quantities and prices, apply member discounts, and record payment methods and sale items. |
+| 📦 Products & stock | Import and export product CSVs, enter custom colors and sizes, and track receipts, withdrawals and adjustments. |
+| 🛒 Checkout | Scan items, apply discounts, take payment and return completed orders from the sales detail page. |
 | 👥 Members | Manage membership levels, recharges, balances, and points; review purchases and birthday reminders. |
 | 📊 Reports & stocktaking | Review sales trends, stock turnover, and member analysis; create stocktakes and reconcile counted quantities. |
 | ⚙️ Administration | Manage permissions, operation logs, and backups; switch between Chinese and English or light and dark themes. |
@@ -168,6 +168,8 @@ python manage.py test --settings=inventory.test_settings
 ```
 
 This configuration uses a separate temporary database and file directories. Tests cover checkout, member balances, stock movements, concurrent withdrawals, and backup restoration.
+
+The [Playwright suite](inventory/tests/README.md#playwright) runs against an isolated Django server in CI. For full returns, IOE restores stock, credits the balance portion and reverses points. Staff must refund cash and external payments separately.
 
 Application code lives in `inventory/`: `models/` defines data structures, `views/` and `services/` handle business logic, `templates/` and `static/` provide the interface, and `tests/` contains the test suite. Documentation screenshots live in `asset/`.
 

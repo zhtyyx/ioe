@@ -44,3 +44,20 @@ python manage.py check --deploy --tag security
 | security.W018、security.W009 | 使用 DEBUG=False 和独立的随机 SECRET_KEY。生产 Compose 要求传入密钥，密钥质量取决于实际配置。 |
 | security.W008、security.W004 | 确认公网入口统一重定向到 HTTPS。全站支持 HTTPS 后再配置 HSTS，核对代理或 Django 实际返回的响应头。 |
 | security.W012、security.W016 | HTTPS 部署核对会话和 CSRF Cookie 的 Secure 属性。仓库也支持本地 HTTP，启用前确认浏览器能通过 HTTPS 访问。 |
+
+## Playwright
+
+GitHub Actions 在独立的 Linux 任务中运行浏览器回归。每个用例都启动真实的 Django 测试服务，使用临时 SQLite 数据库和独立的无头浏览器会话。测试在建库后初始化店长角色和测试账户，登录及业务操作全部通过页面完成。Playwright 只作为测试依赖安装。
+
+在隔离的 Linux 测试环境中复跑两条流程可使用以下命令。
+
+```sh
+python -m pip install -r requirements.txt -r e2e/requirements.txt
+python -m playwright install --with-deps --only-shell chromium
+python manage.py test e2e.retail --settings=inventory.test_settings --noinput --verbosity=2
+```
+
+- 收银退货用例从登录开始，创建分类和商品，在库存列表点击入库、出库和调整。库存从 0 变成 12、11、10。扫码两次结账后核对剩余 8 件，再从原单整单退货，核对库存恢复到 10 件，流水分别显示出库和退回 2 件。
+- 商品 CSV 用例下载模板，上传带自定义颜色、尺码和前导零条码的商品，检查列表，然后下载导出文件并核对内容。
+
+升级已有数据库时先执行 `python manage.py migrate`。退货沿用 `inventory.void_sale` 权限，导入和导出分别使用 `inventory.add_product` 和 `inventory.view_product`。迁移不会批量重设已有账号或用户组。退货按原单冲回销售统计，原单明细、退货操作员、时间和原因保留在销售记录中。

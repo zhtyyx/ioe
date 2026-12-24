@@ -16,7 +16,7 @@ CATALOG_COLUMNS = (
 )
 
 
-def import_products_from_csv(csv_file, user):
+def import_products_from_csv(csv_file):
     """Create products row by row without modifying existing stock or prices."""
     try:
         rows = csv.DictReader(io.StringIO(csv_file.read().decode('utf-8-sig'), newline=''), strict=True)
@@ -49,8 +49,8 @@ def import_products_from_csv(csv_file, user):
                 })
                 if not form.is_valid():
                     raise ValidationError(' '.join(
-                        f'{form.fields[field].label}：{error}' for field, errors in form.errors.items()
-                        for error in errors
+                        f'{form.fields[field].label}：{error}' if field in form.fields else str(error)
+                        for field, errors in form.errors.items() for error in errors
                     ))
                 product = form.save()
                 Inventory.objects.create(product=product)

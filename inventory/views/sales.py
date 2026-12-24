@@ -324,6 +324,7 @@ def sale_complete(request, sale_id):
         'payment_methods': Sale.PAYMENT_METHODS,
     })
 
+
 @login_required
 @permission_required('void_sale')
 def sale_return(request, sale_id):

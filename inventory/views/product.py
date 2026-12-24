@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse
 from django.contrib import messages
 from django.db.models import Q, Count, Sum
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.urls import reverse
 from django.utils import timezone
@@ -22,7 +23,6 @@ from inventory.forms import (
     ProductForm, CategoryForm, ProductBatchForm,
     ProductImageFormSet, ProductBulkForm, ProductImportForm
 )
-from django.core.exceptions import ValidationError
 from inventory.permissions import permission_required
 from inventory.utils import generate_thumbnail
 from inventory.services import product_service
@@ -605,10 +605,10 @@ def product_bulk_create(request):
 @login_required
 @permission_required('add_product')
 def product_import(request):
-    form = ProductImportForm(request.POST or None, request.FILES or None)
+    form = ProductImportForm(request.POST, request.FILES) if request.method == 'POST' else ProductImportForm()
     if request.method == 'POST' and form.is_valid():
         try:
-            result = product_service.import_products_from_csv(form.cleaned_data['csv_file'], request.user)
+            result = product_service.import_products_from_csv(form.cleaned_data['csv_file'])
         except ValidationError as error:
             form.add_error('csv_file', error)
         else:

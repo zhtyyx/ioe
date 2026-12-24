@@ -23,6 +23,14 @@ class RoleTests(TestCase):
                     f'inventory.{code}' for code in role['permissions']
                 })
 
+    def test_account_editor_initializes_cashier_role_without_returns(self):
+        User.objects.create_superuser('store-admin', password='store-tests')
+        self.assertTrue(self.client.login(username='store-admin', password='store-tests'))
+        self.assertEqual(self.client.get(reverse('user_create')).status_code, 200)
+        group = Group.objects.get(name=ROLES['sales']['name'])
+        self.assertTrue(group.permissions.filter(codename='add_sale').exists())
+        self.assertFalse(group.permissions.filter(codename='void_sale').exists())
+
     def test_checker_records_but_only_manager_approves(self):
         setup_permissions()
         for username, role in [('checker', 'inventory'), ('manager', 'manager')]:

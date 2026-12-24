@@ -24,10 +24,12 @@ class CatalogExchangeTests(RetailCase):
             '00123,礼盒,花茶,12.30,4.50,竹青,特大\n'
             '12345,无效,不应保留,NaN,4,,\n'
             '45678,精度错误,不应保留,19.121,2,,\n'
+            '45679,价格错误,不应保留,12,-2,,\n'
             '23456,茶杯,配件,18,8,红色,M\n'
         ).encode('utf-8-sig'))
-        self.assertContains(response, '导入 2 个商品，跳过重复条码 1 个，失败 2 个')
+        self.assertContains(response, '导入 2 个商品，跳过重复条码 1 个，失败 3 个')
         self.assertContains(response, '第 4 行')
+        self.assertContains(response, '成本价不能为负数')
         self.assertFalse(Category.objects.filter(name='不应保留').exists())
         product = Product.objects.get(barcode='00123')
         self.assertEqual((product.price, product.cost), (Decimal('12.30'), Decimal('4.50')))
@@ -62,6 +64,18 @@ class CatalogExchangeTests(RetailCase):
         self.assertEqual(list(filtered.context['inventory_items']), [product.inventory])
         self.assertContains(filtered, 'value="雾青" selected')
         self.assertEqual(self.product.get_color_display(), '红色')
+
+    def test_export_and_import_preserve_inactive_product_and_leading_zeros(self):
+        product = Product.objects.create(
+            name='停用礼盒', barcode='00120', category=self.category, price=10, cost=4,
+            color='青色', size='大盒', is_active=False,
+        )
+        data = self.client.get(reverse('product_export'), {'status': 'inactive'}).content
+        product.delete()
+        self.assertRedirects(self.upload(data), reverse('product_list'))
+        restored = Product.objects.get(barcode='00120')
+        self.assertFalse(restored.is_active)
+        self.assertEqual((restored.color, restored.size, restored.inventory.quantity), ('青色', '大盒', 0))
 
     def test_missing_header_or_invalid_encoding_does_not_write(self):
         for data in (b'name,category\nTea,Leaves', b'\xff\xfe'):

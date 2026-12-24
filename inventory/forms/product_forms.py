@@ -1,6 +1,6 @@
 import re
 from django import forms
-from django.utils.translation import gettext as _
+from django.utils.translation import get_language, gettext as _
 from django.forms import inlineformset_factory
 from inventory.models import Product, Category, ProductImage, ProductBatch, Supplier
 
@@ -65,7 +65,7 @@ class ProductForm(forms.ModelForm):
                 if attr in field.widget.attrs:
                     field.widget.attrs[attr] = _(field.widget.attrs[attr])
             if name in ('color', 'size'):
-                field.widget.attrs['placeholder'] = _('选择或输入')
+                field.widget.attrs['placeholder'] = 'Choose or type' if get_language() == 'en' else '选择或输入'
                 if self.instance.pk and getattr(self.instance, name):
                     self.initial[name] = _(getattr(self.instance, f'get_{name}_display')())
         self.fields['category'].empty_label = _('请选择分类')

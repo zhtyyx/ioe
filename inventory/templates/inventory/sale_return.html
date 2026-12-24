@@ -1,20 +1,20 @@
 {% extends 'inventory/base.html' %}
 {% block title %}{% if request.LANGUAGE_CODE == 'en' %}Return order{% else %}整单退货{% endif %} #{{ sale.pk }} - IOE{% endblock %}
 {% block content %}
-{% with en=request.LANGUAGE_CODE %}
+{% with language=request.LANGUAGE_CODE %}
 <div class="inventory-editor">
     <form method="post" class="card editor-card hero-form">
         {% csrf_token %}
         <div class="card__content">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <h1 class="h5 mb-0">{% if en == 'en' %}Return order{% else %}整单退货{% endif %} #{{ sale.pk }}</h1>
+                <h1 class="h5 mb-0">{% if language == 'en' %}Return order{% else %}整单退货{% endif %} #{{ sale.pk }}</h1>
                 <strong class="fs-4">¥{{ sale.final_amount|floatformat:2 }}</strong>
             </div>
             {% if form.errors %}<div class="alert alert-danger" role="alert">{{ form.errors }}</div>{% endif %}
             <div class="table-responsive">
                 <table class="table align-middle">
-                    <thead><tr><th>{% if en == 'en' %}Product{% else %}商品{% endif %}</th>
-                        <th class="text-end">{% if en == 'en' %}Restock{% else %}退回库存{% endif %}</th></tr></thead>
+                    <thead><tr><th>{% if language == 'en' %}Product{% else %}商品{% endif %}</th>
+                        <th class="text-end">{% if language == 'en' %}Restock{% else %}退回库存{% endif %}</th></tr></thead>
                     <tbody>{% for item in items %}
                         <tr><td>{{ item.product.name }} <small class="text-muted">{{ item.product.barcode }}</small></td>
                             <td class="text-end">+{{ item.quantity }}</td></tr>
@@ -22,25 +22,25 @@
                 </table>
             </div>
             {% if sale.member %}
-            <p>{{ sale.member.name }} · {% if en == 'en' %}Credit to balance{% else %}退回会员余额{% endif %} ¥{{ sale.balance_paid|floatformat:2 }} · {% if en == 'en' %}Points to reverse{% else %}撤回积分{% endif %} {{ sale.points_earned }}</p>
+            <p>{{ sale.member.name }} · {% if language == 'en' %}Credit to balance{% else %}退回会员余额{% endif %} ¥{{ sale.balance_paid|floatformat:2 }} · {% if language == 'en' %}Points to reverse{% else %}撤回积分{% endif %} {{ sale.points_earned }}</p>
             {% endif %}
             {% if sale.external_refund %}
             <div class="alert alert-warning">
-                {% if en == 'en' %}Refund ¥{{ sale.external_refund|floatformat:2 }} via the original payment method first. IOE only records this payment.
+                {% if language == 'en' %}Refund ¥{{ sale.external_refund|floatformat:2 }} via the original payment method first. IOE only records this payment.
                 {% else %}请先通过原收款渠道退还 ¥{{ sale.external_refund|floatformat:2 }}（{{ sale.get_payment_method_display }}）。系统只登记这笔退款，不会自动转账。{% endif %}
             </div>
             {% endif %}
-            <label class="form-label" for="reason">{% if en == 'en' %}Reason (optional){% else %}退货原因（选填）{% endif %}</label>
+            <label class="form-label" for="reason">{% if language == 'en' %}Reason (optional){% else %}退货原因（选填）{% endif %}</label>
             <input id="reason" name="reason" class="form-control" maxlength="255" value="{{ form.reason.value|default:'' }}">
             <label class="d-flex align-items-center gap-2 mt-3">
                 <input type="checkbox" name="confirm" class="form-check-input m-0" required>
-                {% if en == 'en' %}I received all items{% if sale.external_refund %} and refunded the external payment{% endif %}.
+                {% if language == 'en' %}I received all items{% if sale.external_refund %} and refunded the external payment{% endif %}.
                 {% else %}已收回全部商品{% if sale.external_refund %}，并已通过原渠道退款{% endif %}{% endif %}
             </label>
         </div>
         <div class="card__footer editor-actions">
-            <a class="button button--secondary" href="{% url 'sale_detail' sale.pk %}">{% if en == 'en' %}Back{% else %}返回订单{% endif %}</a>
-            <button type="submit" class="btn btn-danger">{% if en == 'en' %}Confirm return{% else %}确认退货{% endif %}</button>
+            <a class="button button--secondary" href="{% url 'sale_detail' sale.pk %}">{% if language == 'en' %}Back{% else %}返回订单{% endif %}</a>
+            <button type="submit" class="btn btn-danger">{% if language == 'en' %}Confirm return{% else %}确认退货{% endif %}</button>
         </div>
     </form>
 </div>

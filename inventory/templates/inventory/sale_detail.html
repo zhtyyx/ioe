@@ -33,10 +33,10 @@
     <!-- 销售单信息 -->
     {% if sale.status == 'RETURNED' %}
     <div class="col-12 mb-3"><div class="alert alert-secondary mb-0">
-        <strong>已整单退货 · ¥{{ sale.final_amount|floatformat:2 }}</strong>
+        <strong>{% if request.LANGUAGE_CODE == 'en' %}Order returned{% else %}已整单退货{% endif %} · ¥{{ sale.final_amount|floatformat:2 }}</strong>
         <span class="ms-2">{{ sale.returned_at|date:'Y-m-d H:i' }} · {{ sale.returned_by.username|default:'—' }}</span>
-        {% if sale.balance_paid %}<span class="ms-2">退回会员余额 ¥{{ sale.balance_paid|floatformat:2 }}</span>{% endif %}
-        {% if sale.external_refund %}<span class="ms-2">店员确认退款 ¥{{ sale.external_refund|floatformat:2 }}</span>{% endif %}
+        {% if sale.balance_paid %}<span class="ms-2">{% if request.LANGUAGE_CODE == 'en' %}Credited to balance{% else %}退回会员余额{% endif %} ¥{{ sale.balance_paid|floatformat:2 }}</span>{% endif %}
+        {% if sale.external_refund %}<span class="ms-2">{% if request.LANGUAGE_CODE == 'en' %}Refund confirmed by staff{% else %}店员确认退款{% endif %} ¥{{ sale.external_refund|floatformat:2 }}</span>{% endif %}
         {% if sale.return_reason %}<div class="mt-1 text-break">{{ sale.return_reason }}</div>{% endif %}
     </div></div>
     {% endif %}

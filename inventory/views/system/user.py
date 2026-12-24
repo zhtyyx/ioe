@@ -10,6 +10,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
 from ...models.common import OperationLog
+from ...permissions import ROLES
 
 
 def _check_account_changes(request, target=None):
@@ -74,15 +75,13 @@ def user_create(request):
     _check_account_changes(request)
     groups = Group.objects.all()
     
-    sales_group, created = Group.objects.get_or_create(name='销售员')
-    
+    role = ROLES['sales']
+    sales_group, created = Group.objects.get_or_create(name=role['name'])
+
     if created:
-        content_types = ContentType.objects.filter(
-            Q(app_label='inventory', model='sale') |
-            Q(app_label='inventory', model='saleitem') |
-            Q(app_label='inventory', model='member')
+        permissions = Permission.objects.filter(
+            content_type__app_label='inventory', codename__in=role['permissions'],
         )
-        permissions = Permission.objects.filter(content_type__in=content_types)
         sales_group.permissions.add(*permissions)
         
         OperationLog.objects.create(
