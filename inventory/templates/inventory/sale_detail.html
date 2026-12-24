@@ -16,6 +16,9 @@
                         <a href="{% url 'sale_list' %}" class="btn btn-secondary">
                             <i class="bi bi-arrow-left me-1"></i> 返回列表
                         </a>
+                        {% if sale.status == 'COMPLETED' and perms.inventory.void_sale %}
+                        <a class="btn btn-outline-danger" href="{% url 'sale_return' sale.pk %}"><i class="bi bi-arrow-counterclockwise me-1"></i>{% if request.LANGUAGE_CODE == 'en' %}Return order{% else %}整单退货{% endif %}</a>
+                        {% endif %}
                         <button class="btn btn-outline-primary print-button">
                             <i class="bi bi-printer me-1"></i> 打印
                         </button>
@@ -28,6 +31,15 @@
 
 <div class="row">
     <!-- 销售单信息 -->
+    {% if sale.status == 'RETURNED' %}
+    <div class="col-12 mb-3"><div class="alert alert-secondary mb-0">
+        <strong>已整单退货 · ¥{{ sale.final_amount|floatformat:2 }}</strong>
+        <span class="ms-2">{{ sale.returned_at|date:'Y-m-d H:i' }} · {{ sale.returned_by.username|default:'—' }}</span>
+        {% if sale.balance_paid %}<span class="ms-2">退回会员余额 ¥{{ sale.balance_paid|floatformat:2 }}</span>{% endif %}
+        {% if sale.external_refund %}<span class="ms-2">店员确认退款 ¥{{ sale.external_refund|floatformat:2 }}</span>{% endif %}
+        {% if sale.return_reason %}<div class="mt-1 text-break">{{ sale.return_reason }}</div>{% endif %}
+    </div></div>
+    {% endif %}
     <div class="col-lg-4 mb-4">
         <div class="card h-100 shadow-sm">
             <div class="card-header bg-primary text-white">
@@ -59,7 +71,7 @@
                     </li>
                     <li class="list-group-item d-flex justify-content-between">
                         <span class="text-muted">状态:</span>
-                        <span class="badge bg-success">已完成</span>
+                        {% include 'inventory/includes/sale_status.html' %}
                     </li>
                 </ul>
             </div>
@@ -91,7 +103,9 @@
                     <li class="list-group-item d-flex justify-content-between">
                         <span class="text-muted">支付方式:</span>
                         <span>
-                            {% if sale.payment_method == 'cash' %}
+                            {% if sale.payment_method == 'balance' or sale.payment_method == 'mixed' %}
+                            <span class="badge bg-secondary">{{ sale.get_payment_method_display }} · 余额 ¥{{ sale.balance_paid|floatformat:2 }}</span>
+                            {% elif sale.payment_method == 'cash' %}
                             <span class="badge bg-success">现金支付</span>
                             {% elif sale.payment_method == 'wechat' %}
                             <span class="badge bg-success">微信支付</span>
@@ -131,8 +145,8 @@
                         <span>{{ sale.member.phone }}</span>
                     </li>
                     <li class="list-group-item d-flex justify-content-between">
-                        <span class="text-muted">积分增加:</span>
-                        <span>+{{ sale.final_amount|floatformat:0 }}</span>
+                        <span class="text-muted">原单积分:</span>
+                        <span>+{{ sale.points_earned }}{% if sale.status == 'RETURNED' %}（已撤回）{% endif %}</span>
                     </li>
                     <li class="list-group-item d-flex justify-content-between">
                         <a href="{% url 'member_detail' pk=sale.member.id %}" class="btn btn-sm btn-outline-info mt-2">
@@ -237,7 +251,7 @@
 </div>
 
 <!-- 备注信息 -->
-{% if sale.notes %}
+{% if sale.remark %}
 <div class="row mb-4">
     <div class="col-12">
         <div class="card shadow-sm">
@@ -245,7 +259,7 @@
                 <h4 class="card-title mb-0">备注信息</h4>
             </div>
             <div class="card-body">
-                <p class="mb-0">{{ sale.notes }}</p>
+                <p class="mb-0">{{ sale.remark }}</p>
             </div>
         </div>
     </div>

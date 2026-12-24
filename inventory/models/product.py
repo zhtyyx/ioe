@@ -67,16 +67,29 @@ class Product(models.Model):
     # 新增字段
     specification = models.CharField(max_length=200, blank=True, verbose_name='规格')
     manufacturer = models.CharField(max_length=200, blank=True, verbose_name='制造商')
-    color = models.CharField(max_length=20, choices=COLOR_CHOICES, blank=True, default='', verbose_name='颜色')
-    size = models.CharField(max_length=10, choices=SIZE_CHOICES, blank=True, default='', verbose_name='尺码')
+    color = models.CharField(max_length=20, blank=True, default='', verbose_name='颜色')
+    size = models.CharField(max_length=10, blank=True, default='', verbose_name='尺码')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='创建时间')
     updated_at = models.DateTimeField(auto_now=True, verbose_name='更新时间')
     is_active = models.BooleanField(default=True, verbose_name='是否启用')
     
+    @classmethod
+    def variant_choices(cls, field):
+        defaults = cls.COLOR_CHOICES if field == 'color' else cls.SIZE_CHOICES
+        used = cls.objects.order_by(field).values_list(field, flat=True).distinct()
+        known = dict(defaults)
+        return defaults + [(value, value) for value in used if value not in known]
+
+    def get_color_display(self):
+        return dict(self.COLOR_CHOICES).get(self.color, self.color)
+
+    def get_size_display(self):
+        return dict(self.SIZE_CHOICES).get(self.size, self.size)
+
     def clean(self):
-        if self.price < 0:
+        if self.price is not None and self.price < 0:
             raise ValidationError('售价不能为负数')
-        if self.cost < 0:
+        if self.cost is not None and self.cost < 0:
             raise ValidationError('成本价不能为负数')
     
     class Meta:

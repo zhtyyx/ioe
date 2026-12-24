@@ -171,4 +171,9 @@ class SaleItemForm(forms.ModelForm):
     
     def get_warnings(self):
         """获取表单验证过程中的警告信息（不阻止提交但需要提示用户的信息）"""
-        return self._warnings 
+        return self._warnings
+
+
+class ReturnForm(forms.Form):
+    reason = forms.CharField(max_length=255, required=False)
+    confirm = forms.BooleanField()

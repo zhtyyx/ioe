@@ -45,8 +45,8 @@ class ProductForm(forms.ModelForm):
             'specification': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '规格', 'aria-label': '规格'}),
             'manufacturer': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '制造商', 'aria-label': '制造商'}),
             'category': forms.Select(attrs={'class': 'form-control form-select', 'aria-label': '商品分类'}),
-            'color': forms.Select(attrs={'class': 'form-control form-select', 'aria-label': '颜色'}),
-            'size': forms.Select(attrs={'class': 'form-control form-select', 'aria-label': '尺码'}),
+            'color': forms.TextInput(attrs={'class': 'form-control', 'list': 'color-options', 'aria-label': '颜色'}),
+            'size': forms.TextInput(attrs={'class': 'form-control', 'list': 'size-options', 'aria-label': '尺码'}),
             'image': forms.FileInput(attrs={'class': 'form-control', 'accept': 'image/*', 'aria-label': '商品图片'}),
             'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input', 'aria-label': '是否启用'}),
         }
@@ -65,8 +65,16 @@ class ProductForm(forms.ModelForm):
                 if attr in field.widget.attrs:
                     field.widget.attrs[attr] = _(field.widget.attrs[attr])
             if name in ('color', 'size'):
-                field.choices = [(value, _(str(label))) for value, label in field.choices]
+                field.widget.attrs['placeholder'] = _('选择或输入')
+                if self.instance.pk and getattr(self.instance, name):
+                    self.initial[name] = _(getattr(self.instance, f'get_{name}_display')())
         self.fields['category'].empty_label = _('请选择分类')
+
+    def variant_options(self):
+        return {
+            field: [_(label) for code, label in Product.variant_choices(field) if code]
+            for field in ('color', 'size')
+        }
 
     def clean_barcode(self):
         barcode = self.cleaned_data.get('barcode')
@@ -130,6 +138,10 @@ class ProductForm(forms.ModelForm):
         
     def clean(self):
         cleaned_data = super().clean()
+        for field, choices in [('color', Product.COLOR_CHOICES), ('size', Product.SIZE_CHOICES)]:
+            value = cleaned_data.get(field)
+            if value:
+                cleaned_data[field] = next((code for code, label in choices if value in (label, _(label))), value)
         price = cleaned_data.get('price')
         cost = cleaned_data.get('cost')
         

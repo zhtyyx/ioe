@@ -13,12 +13,15 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from inventory.forms import SaleForm, SaleItemForm
+from inventory.forms.sales_forms import ReturnForm
 from inventory.models import (
     Inventory, InventoryTransaction, Member, MemberLevel, MemberTransaction,
     OperationLog, Product, Sale, SaleItem,
 )
 from inventory.models.inventory import update_inventory
+from inventory.permissions import permission_required
 from inventory.services import member_service
+from inventory.services.returns import return_sale
 from inventory.utils.query_utils import paginate_queryset
 
 
@@ -39,11 +42,12 @@ def _normalize_payment_method(payment_method):
 def sale_list(request):
     """销售单列表视图"""
     today = timezone.localdate()
-    today_sales = Sale.objects.filter(created_at__date=today).aggregate(
-        total=Sum('total_amount')
+    completed = Sale.objects.filter(status='COMPLETED')
+    today_sales = completed.filter(created_at__date=today).aggregate(
+        total=Sum('final_amount')
     )['total'] or 0
-    month_sales = Sale.objects.filter(created_at__year=today.year, created_at__month=today.month).aggregate(
-        total=Sum('total_amount')
+    month_sales = completed.filter(created_at__year=today.year, created_at__month=today.month).aggregate(
+        total=Sum('final_amount')
     )['total'] or 0
 
     search_query = request.GET.get('q', '')
@@ -288,13 +292,9 @@ def sale_complete(request, sale_id):
     """完成销售视图"""
     sale = get_object_or_404(Sale, id=sale_id)
 
-    # 已完成/已取消的销售单不能再次结算
-    if sale.status == 'COMPLETED':
-        messages.error(request, '销售单已完成，不能重复收款')
-        return redirect('sale_detail', sale_id=sale.id)
-    if sale.status == 'CANCELLED':
-        messages.error(request, '已取消的销售单不能完成收款')
-        return redirect('sale_detail', sale_id=sale.id)
+    if sale.status != 'DRAFT':
+        messages.error(request, '只有未完成的销售单可以结算')
+        return redirect('sale_detail', sale_id=sale.pk)
 
     if request.method == 'POST':
         form = SaleForm(request.POST, instance=sale)
@@ -302,10 +302,8 @@ def sale_complete(request, sale_id):
             try:
                 with transaction.atomic():
                     sale = Sale.objects.select_for_update().get(id=sale.id)
-                    if sale.status == 'COMPLETED':
-                        raise ValueError('销售单已完成，不能重复收款')
-                    if sale.status == 'CANCELLED':
-                        raise ValueError('已取消的销售单不能完成收款')
+                    if sale.status != 'DRAFT':
+                        raise ValueError('只有未完成的销售单可以结算')
 
                     sale.remark = form.cleaned_data.get('remark', '')
                     sale.update_total_amount()
@@ -327,28 +325,44 @@ def sale_complete(request, sale_id):
     })
 
 @login_required
+@permission_required('void_sale')
+def sale_return(request, sale_id):
+    sale = get_object_or_404(Sale, pk=sale_id)
+    if sale.status != 'COMPLETED':
+        messages.error(request, '只有已完成的销售单可以退货')
+        return redirect('sale_detail', sale_id=sale.pk)
+
+    form = ReturnForm(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            return_sale(sale.pk, request.user, form.cleaned_data['reason'])
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, f'销售单 #{sale.pk} 已整单退货')
+            return redirect('sale_detail', sale_id=sale.pk)
+    return render(request, 'inventory/sale_return.html', {
+        'sale': sale, 'items': sale.items.select_related('product'), 'form': form,
+    })
+
+
+@login_required
 def sale_cancel(request, sale_id):
     """取消销售单视图"""
     sale = get_object_or_404(Sale, id=sale_id)
     
-    if sale.status == 'COMPLETED':
-        messages.error(request, '已完成的销售单不能取消')
-        return redirect('sale_detail', sale_id=sale.id)
-    if sale.status == 'CANCELLED':
-        messages.error(request, '销售单已取消，不能重复取消')
-        return redirect('sale_detail', sale_id=sale.id)
-    
+    if sale.status != 'DRAFT':
+        messages.error(request, '只有未完成的销售单可以取消')
+        return redirect('sale_detail', sale_id=sale.pk)
+
     if request.method == 'POST':
         reason = request.POST.get('reason', '')
 
         with transaction.atomic():
             sale = Sale.objects.select_for_update().get(id=sale.id)
-            if sale.status == 'COMPLETED':
-                messages.error(request, '已完成的销售单不能取消')
-                return redirect('sale_detail', sale_id=sale.id)
-            if sale.status == 'CANCELLED':
-                messages.error(request, '销售单已取消，不能重复取消')
-                return redirect('sale_detail', sale_id=sale.id)
+            if sale.status != 'DRAFT':
+                messages.error(request, '只有未完成的销售单可以取消')
+                return redirect('sale_detail', sale_id=sale.pk)
 
             for item in sale.items.select_related('product'):
                 inventory = Inventory.objects.select_for_update().get(product=item.product)
@@ -432,7 +446,7 @@ def member_purchases(request):
     end_date = request.GET.get('end_date')
     search_query = request.GET.get('search', '').strip()
     
-    sales = Sale.objects.filter(member__isnull=False)
+    sales = Sale.objects.filter(member__isnull=False, status='COMPLETED')
     member = None
     if search_query:
         sales = sales.filter(Q(member__name__icontains=search_query) | Q(member__phone__icontains=search_query))
@@ -462,9 +476,9 @@ def member_purchases(request):
         member_stats = sales.values(
             'member__id', 'member__name', 'member__phone'
         ).annotate(
-            purchase_total=Sum('total_amount'),
+            purchase_total=Sum('final_amount'),
             total_sales=Count('id'),
-            avg_amount=Avg('total_amount'),
+            avg_amount=Avg('final_amount'),
             last_purchase=Max('created_at')
         ).order_by('-purchase_total')
         
@@ -483,7 +497,7 @@ def member_purchases(request):
         'sales': sales,
         'start_date': start_date,
         'end_date': end_date,
-        'total_amount': sales.aggregate(total=Sum('total_amount'))['total'] or 0
+        'total_amount': sales.aggregate(total=Sum('final_amount'))['total'] or 0
     }
     
     return render(request, 'inventory/member_purchase_details.html', context)

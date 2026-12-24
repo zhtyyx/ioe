@@ -159,13 +159,13 @@ def member_detail(request, pk):
     
     sales = Sale.objects.filter(member=member).order_by('-created_at')[:20]
     
-    total_spent = Sale.objects.filter(member=member).aggregate(total=Sum('total_amount'))['total'] or 0
-    visit_count = Sale.objects.filter(member=member).count()
-    
-    thirty_days_ago = timezone.now() - timedelta(days=30)
-    recent_spent = Sale.objects.filter(member=member, created_at__gte=thirty_days_ago).aggregate(total=Sum('total_amount'))['total'] or 0
-    recent_visit_count = Sale.objects.filter(member=member, created_at__gte=thirty_days_ago).count()
-    
+    purchases = Sale.objects.filter(member=member, status='COMPLETED')
+    total_spent = purchases.aggregate(total=Sum('final_amount'))['total'] or 0
+    visit_count = purchases.count()
+    recent = purchases.filter(created_at__gte=timezone.now() - timedelta(days=30))
+    recent_spent = recent.aggregate(total=Sum('final_amount'))['total'] or 0
+    recent_visit_count = recent.count()
+
     context = {
         'member': member,
         'transactions': transactions,

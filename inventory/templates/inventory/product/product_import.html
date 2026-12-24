@@ -1,0 +1,24 @@
+{% extends 'inventory/base.html' %}
+{% block title %}{% if request.LANGUAGE_CODE == 'en' %}Import products{% else %}导入商品{% endif %} - IOE{% endblock %}
+{% block content %}
+{% with language=request.LANGUAGE_CODE %}
+<div class="inventory-editor">
+    <form method="post" enctype="multipart/form-data" class="hero-form card editor-card">
+        {% csrf_token %}
+        <div class="card__content">
+            <label class="form-label" for="id_csv_file">{% if language == 'en' %}Product CSV{% else %}商品 CSV 文件{% endif %}</label>
+            {{ form.csv_file }}
+            {% for error in form.csv_file.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+            <p class="mt-2 text-muted">{% if language == 'en' %}UTF-8, up to 5 MB. Duplicate barcodes are skipped. New products start with zero stock.{% else %}UTF-8 编码，最大 5 MB。已有条码会跳过。新商品库存为零，请另行入库。{% endif %}</p>
+            <h2 class="h6 mt-4">{% if language == 'en' %}Required columns{% else %}必填列{% endif %}</h2>
+            <p>{% if language == 'en' %}Barcode, name, category, retail price and cost. New categories are created on import.{% else %}条码、商品名称、分类、售价、成本价。导入时会自动创建缺少的分类。{% endif %}</p>
+            <a class="button button--secondary button--sm" download="products.csv" href="data:text/csv;charset=utf-8,%EF%BB%BF{{ headers|urlencode }}%0D%0A">{% if language == 'en' %}Download CSV template{% else %}下载 CSV 模板{% endif %}</a>
+        </div>
+        <div class="card__footer editor-actions">
+            <a class="button button--secondary" href="{% url 'product_list' %}">{% if language == 'en' %}Cancel{% else %}取消{% endif %}</a>
+            <button type="submit" class="button button--primary">{% if language == 'en' %}Import{% else %}导入商品{% endif %}</button>
+        </div>
+    </form>
+</div>
+{% endwith %}
+{% endblock %}

@@ -50,8 +50,8 @@ def inventory_list(request):
     
     categories = Category.objects.all()
     
-    colors = Product.COLOR_CHOICES
-    sizes = Product.SIZE_CHOICES
+    colors = Product.variant_choices('color')
+    sizes = Product.variant_choices('size')
     
     context = {
         'inventory_items': inventory_items,

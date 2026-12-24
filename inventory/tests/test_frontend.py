@@ -80,8 +80,8 @@ class UIPageRegressionTest(TestCase):
         )
         level = MemberLevel.objects.create(name='UI level', discount=1, points_threshold=0)
         cls.member = Member.objects.create(name='UI member', phone='13900000000', level=level)
-        cls.sale = Sale.objects.create(member=cls.member, operator=cls.user, total_amount=10, final_amount=10)
-        Sale.objects.create(member=cls.member, operator=cls.user, total_amount=30, final_amount=30)
+        cls.sale = Sale.objects.create(member=cls.member, operator=cls.user, status='COMPLETED', total_amount=10, final_amount=10)
+        Sale.objects.create(member=cls.member, operator=cls.user, status='COMPLETED', total_amount=30, final_amount=30)
 
     def setUp(self):
         self.client.force_login(self.user)

@@ -7,7 +7,6 @@ from django.core.paginator import Paginator
 from django.urls import reverse
 from django.utils import timezone
 
-import csv
 import io
 import base64
 import uuid
@@ -23,7 +22,9 @@ from inventory.forms import (
     ProductForm, CategoryForm, ProductBatchForm,
     ProductImageFormSet, ProductBulkForm, ProductImportForm
 )
-from inventory.utils import generate_thumbnail, validate_csv
+from django.core.exceptions import ValidationError
+from inventory.permissions import permission_required
+from inventory.utils import generate_thumbnail
 from inventory.services import product_service
 
 
@@ -83,39 +84,30 @@ def product_by_barcode(request, barcode):
             return JsonResponse({'success': False, 'message': f'查询时发生错误: {str(e)}'})
 
 
+def _catalog(params):
+    products = Product.objects.select_related('category')
+    search = params.get('search', '')
+    if search:
+        products = products.filter(
+            Q(name__icontains=search) | Q(barcode__icontains=search) | Q(specification__icontains=search)
+        )
+    if params.get('category'):
+        products = products.filter(category_id=params['category'])
+    status = params.get('status', 'active')
+    if status in ('active', 'inactive'):
+        products = products.filter(is_active=status == 'active')
+    return products
+
+
 @login_required
 def product_list(request):
     """商品列表视图"""
-    # 获取筛选参数
+    products = _catalog(request.GET)
     search_query = request.GET.get('search', '')
     category_id = request.GET.get('category', '')
-    status = request.GET.get('status', 'active')  # 默认显示活跃商品
-    sort_by = request.GET.get('sort', 'updated')  # 修改默认排序为更新时间
-    
-    print(f"DEBUG: 列表筛选参数 - 搜索: {search_query}, 分类: {category_id}, 状态: {status}, 排序: {sort_by}")
-    
-    # 基本查询集
-    products = Product.objects.select_related('category').all()
-    print(f"DEBUG: 初始查询集数量: {products.count()}")
-    
-    # 应用筛选
-    if search_query:
-        products = products.filter(
-            Q(name__icontains=search_query) | 
-            Q(barcode__icontains=search_query) |
-            Q(specification__icontains=search_query)
-        )
-    
-    if category_id:
-        products = products.filter(category_id=category_id)
-    
-    # 状态筛选
-    if status == 'active':
-        products = products.filter(is_active=True)
-        print(f"DEBUG: 应用活跃状态筛选后的数量: {products.count()}")
-    elif status == 'inactive':
-        products = products.filter(is_active=False)
-    
+    status = request.GET.get('status', 'active')
+    sort_by = request.GET.get('sort', 'updated')
+
     # 排序
     if sort_by == 'name':
         products = products.order_by('name')
@@ -141,8 +133,6 @@ def product_list(request):
     # 计算统计数据
     total_products = Product.objects.count()
     active_products = Product.objects.filter(is_active=True).count()
-    
-    print(f"DEBUG: 总商品数: {total_products}, 活跃商品数: {active_products}, 当前页面商品数: {len(page_obj)}")
     
     context = {
         'page_obj': page_obj,
@@ -613,115 +603,36 @@ def product_bulk_create(request):
 
 
 @login_required
+@permission_required('add_product')
 def product_import(request):
-    """导入商品视图"""
-    if request.method == 'POST':
-        form = ProductImportForm(request.POST, request.FILES)
-        if form.is_valid():
-            csv_file = request.FILES['csv_file']
-            
-            # 验证CSV文件
-            validation_result = validate_csv(csv_file, 
-                                            required_headers=['name', 'retail_price'],
-                                            expected_headers=['name', 'category', 'retail_price', 
-                                                            'wholesale_price', 'cost_price', 
-                                                            'barcode', 'sku', 'specification'])
-            
-            if not validation_result['valid']:
-                messages.error(request, f"CSV文件验证失败: {validation_result['errors']}")
-                return render(request, 'inventory/product/product_import.html', {'form': form})
-            
-            # 处理CSV文件
-            try:
-                result = product_service.import_products_from_csv(csv_file, request.user)
-                
-                messages.success(request, f"成功导入 {result['success']} 个商品. {result['skipped']} 个被跳过, {result['failed']} 个失败.")
-                
-                if result['failed_rows']:
-                    error_messages = []
-                    for row_num, error in result['failed_rows']:
-                        error_messages.append(f"行 {row_num}: {error}")
-                    
-                    # 将错误消息限制在合理范围内
-                    if len(error_messages) > 5:
-                        error_messages = error_messages[:5] + [f"... 及其他 {len(error_messages) - 5} 个错误."]
-                    
-                    for error in error_messages:
-                        messages.warning(request, error)
-                
+    form = ProductImportForm(request.POST or None, request.FILES or None)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            result = product_service.import_products_from_csv(form.cleaned_data['csv_file'], request.user)
+        except ValidationError as error:
+            form.add_error('csv_file', error)
+        else:
+            errors = result['failed_rows']
+            summary = f"导入 {result['success']} 个商品，跳过重复条码 {result['skipped']} 个，失败 {len(errors)} 个。"
+            if not errors:
+                messages.success(request, summary)
                 return redirect('product_list')
-            
-            except Exception as e:
-                messages.error(request, f"导入过程中发生错误: {str(e)}")
-                return render(request, 'inventory/product/product_import.html', {'form': form})
-    else:
-        form = ProductImportForm()
-    
-    # 生成样例CSV数据
-    sample_data = [
-        ['name', 'category', 'retail_price', 'wholesale_price', 'cost_price', 'barcode', 'sku', 'specification'],
-        ['测试商品1', '水果', '10.00', '8.00', '6.00', '123456789', 'SKU001', '500g'],
-        ['测试商品2', '蔬菜', '5.50', '4.50', '3.00', '987654321', 'SKU002', '1kg'],
-    ]
-    
-    # 创建内存中的CSV
-    sample_csv = io.StringIO()
-    writer = csv.writer(sample_csv)
-    for row in sample_data:
-        writer.writerow(row)
-    
-    sample_csv_content = sample_csv.getvalue()
-    
-    context = {
-        'form': form,
-        'sample_csv': sample_csv_content,
-    }
-    
-    return render(request, 'inventory/product/product_import.html', context)
+            messages.warning(request, summary)
+            for number, error in errors[:5]:
+                form.add_error('csv_file', f'第 {number} 行：{error}')
+    return render(request, 'inventory/product/product_import.html', {
+        'form': form, 'headers': ','.join(product_service.CATALOG_COLUMNS),
+    })
 
 
 @login_required
+@permission_required('view_product')
 def product_export(request):
-    """导出商品视图"""
-    # 获取筛选参数
-    category_id = request.GET.get('category', '')
-    status = request.GET.get('status', '')
-    
-    # 基本查询集
-    products = Product.objects.select_related('category').all()
-    
-    # 应用筛选
-    if category_id:
-        products = products.filter(category_id=category_id)
-    
-    if status == 'active':
-        products = products.filter(is_active=True)
-    elif status == 'inactive':
-        products = products.filter(is_active=False)
-    
-    # 创建CSV响应
-    response = HttpResponse(content_type='text/csv')
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
     response['Content-Disposition'] = 'attachment; filename="products_export.csv"'
-    
-    # 写入CSV
-    writer = csv.writer(response)
-    writer.writerow(['ID', '名称', '分类', '零售价', '批发价', '成本价', '条码', 'SKU', '规格', '状态'])
-    
-    for product in products:
-        writer.writerow([
-            product.id,
-            product.name,
-            product.category.name if product.category else '',
-            product.retail_price,
-            product.wholesale_price,
-            product.cost_price,
-            product.barcode or '',
-            product.sku or '',
-            product.specification or '',
-            '启用' if product.is_active else '禁用',
-        ])
-    
+    product_service.export_products_csv(_catalog(request.GET).order_by('pk'), response)
     return response
+
 
 # 添加别名函数以兼容旧的导入
 def product_edit(request, pk):

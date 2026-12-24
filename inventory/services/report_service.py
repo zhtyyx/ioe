@@ -88,7 +88,7 @@ class ReportService:
             end_date = timezone.now()
             
         return SaleItem.objects.filter(
-            sale__created_at__range=(start_date, end_date)
+            sale__status='COMPLETED', sale__created_at__range=(start_date, end_date)
         ).values(
             'product__id',
             'product__name',
@@ -138,7 +138,7 @@ class ReportService:
         
         # Get sales within period
         sales_query = SaleItem.objects.filter(
-            sale__created_at__range=(start_date, end_date)
+            sale__status='COMPLETED', sale__created_at__range=(start_date, end_date)
         )
         
         # Apply category filter if needed
@@ -206,7 +206,7 @@ class ReportService:
             
         # Sales data
         sales_data = Sale.objects.filter(
-            created_at__range=(start_date, end_date)
+            status='COMPLETED', created_at__range=(start_date, end_date)
         )
         
         # Total sales
@@ -290,7 +290,7 @@ class ReportService:
         # 会员消费排行
         top_members = (
             Member.objects
-            .filter(sale__created_at__range=(start_datetime, end_datetime))
+            .filter(sale__status='COMPLETED', sale__created_at__range=(start_datetime, end_datetime))
             .annotate(
                 period_spend=Sum('sale__final_amount'),
                 period_purchase_count=Count('sale')
@@ -309,7 +309,7 @@ class ReportService:
         # 获取活跃会员数据（在指定时间段内有消费的会员）
         active_members = (
             Member.objects
-            .filter(sale__created_at__range=(start_datetime, end_datetime))
+            .filter(sale__status='COMPLETED', sale__created_at__range=(start_datetime, end_datetime))
             .distinct()
             .count()
         )
@@ -320,7 +320,7 @@ class ReportService:
         # 会员消费统计
         member_sales = (
             Sale.objects
-            .filter(created_at__range=(start_datetime, end_datetime))
+            .filter(status='COMPLETED', created_at__range=(start_datetime, end_datetime))
             .filter(member__isnull=False)
             .aggregate(
                 total_amount=Sum('final_amount'),
@@ -331,7 +331,7 @@ class ReportService:
         # 非会员消费统计
         non_member_sales = (
             Sale.objects
-            .filter(created_at__range=(start_datetime, end_datetime))
+            .filter(status='COMPLETED', created_at__range=(start_datetime, end_datetime))
             .filter(member__isnull=True)
             .aggregate(
                 total_amount=Sum('final_amount'),

@@ -13,6 +13,12 @@
                         <p class="text-muted mb-md-0">{% if request.LANGUAGE_CODE == 'en' %}Manage product catalog information{% else %}管理所有商品信息{% endif %}</p>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
+                        {% if perms.inventory.add_product %}
+                        <a href="{% url 'product_import' %}" class="btn btn-outline-secondary"><i class="bi bi-upload me-1"></i>{% if request.LANGUAGE_CODE == 'en' %}Import CSV{% else %}导入 CSV{% endif %}</a>
+                        {% endif %}
+                        {% if perms.inventory.view_product %}
+                        <a href="{% url 'product_export' %}?{{ request.GET.urlencode }}" class="btn btn-outline-secondary"><i class="bi bi-download me-1"></i>{% if request.LANGUAGE_CODE == 'en' %}Export CSV{% else %}导出 CSV{% endif %}</a>
+                        {% endif %}
                         <a href="{% url 'barcode_product_create' %}" class="btn btn-success">
                             <i class="bi bi-upc-scan me-1"></i> {% if request.LANGUAGE_CODE == 'en' %}Scan Barcode{% else %}扫码添加商品{% endif %}
                         </a>

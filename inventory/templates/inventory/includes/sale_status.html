@@ -1,0 +1,5 @@
+<span class="badge {% if sale.status == 'COMPLETED' %}bg-success{% elif sale.status == 'RETURNED' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+    {% if request.LANGUAGE_CODE == 'en' %}
+        {% if sale.status == 'COMPLETED' %}Completed{% elif sale.status == 'RETURNED' %}Returned{% elif sale.status == 'CANCELLED' %}Cancelled{% else %}Draft{% endif %}
+    {% else %}{{ sale.get_status_display }}{% endif %}
+</span>

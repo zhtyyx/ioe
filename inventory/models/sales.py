@@ -14,6 +14,7 @@ class Sale(models.Model):
         ('DRAFT', '未完成'),
         ('COMPLETED', '已完成'),
         ('CANCELLED', '已取消'),
+        ('RETURNED', '已退货'),
     ]
 
     PAYMENT_METHODS = [
@@ -38,6 +39,16 @@ class Sale(models.Model):
     operator = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, verbose_name='操作员')
     remark = models.TextField(blank=True, verbose_name='备注')
 
+    returned_at = models.DateTimeField(null=True, blank=True, verbose_name='退货时间')
+    returned_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='returned_sales', verbose_name='退货操作员',
+    )
+    return_reason = models.CharField(max_length=255, blank=True, verbose_name='退货原因')
+
+    @property
+    def external_refund(self):
+        return self.final_amount - self.balance_paid
+
     @property
     def total_quantity(self):
         return sum(item.quantity for item in self.items.all())
@@ -58,6 +69,7 @@ class Sale(models.Model):
         super().save(*args, **kwargs)
         
     class Meta:
+        permissions = [('void_sale', '作废销售')]
         verbose_name = '销售单'
         verbose_name_plural = '销售单'
 

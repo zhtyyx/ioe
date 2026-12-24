@@ -44,6 +44,8 @@ urlpatterns = [
     path('products/', product_views.product_list, name='product_list'),
     path('inventory/', inventory_views.inventory_list, name='inventory_list'),
     path('sales/', sales_views.sale_list, name='sale_list'),
+    path('products/import/', product_views.product_import, name='product_import'),
+    path('products/export/', product_views.product_export, name='product_export'),
     path('products/create/', product_views.product_create, name='product_create'),
     path('products/<int:pk>/edit/', product_views.product_update, name='product_edit'),
     path('products/<int:pk>/', product_views.product_detail, name='product_detail'),
@@ -120,6 +122,7 @@ urlpatterns = [
     # 销售明细路径
     path('sales/<int:sale_id>/', sales_views.sale_detail, name='sale_detail'),
     path('sales/<int:sale_id>/complete/', sales_views.sale_complete, name='sale_complete'),
+    path('sales/<int:sale_id>/return/', sales_views.sale_return, name='sale_return'),
     path('sales/<int:sale_id>/cancel/', sales_views.sale_cancel, name='sale_cancel'),
     path('sales/<int:sale_id>/items/<int:item_id>/delete/', sales_views.sale_delete_item, name='sale_item_delete'),
 

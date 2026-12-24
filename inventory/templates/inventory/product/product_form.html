@@ -4,6 +4,9 @@
 {% block content %}
 <form method="post" enctype="multipart/form-data" id="product-form" class="hero-form card editor-card">
     {% csrf_token %}
+    {% for field, options in form.variant_options.items %}
+    <datalist id="{{ field }}-options">{% for option in options %}<option value="{{ option }}"></option>{% endfor %}</datalist>
+    {% endfor %}
     {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
     <div class="card__content product-editor-grid">
         <div class="editor-grid">

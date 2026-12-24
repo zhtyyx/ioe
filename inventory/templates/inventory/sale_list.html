@@ -93,13 +93,13 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    <span class="fw-bold text-success">¥{{ sale.total_amount }}</span>
+                                    <span class="fw-bold text-success">¥{{ sale.final_amount|floatformat:2 }}</span>
                                     {% if sale.discount_amount %}
                                     <br><small class="text-muted">优惠: ¥{{ sale.discount_amount }}</small>
                                     {% endif %}
                                 </td>
                                 <td>
-                                    <span class="badge bg-success">{% if request.LANGUAGE_CODE == 'en' %}Completed{% else %}已完成{% endif %}</span>
+                                    {% include 'inventory/includes/sale_status.html' %}
                                 </td>
                                 <td>
                                     <div class="btn-group">
