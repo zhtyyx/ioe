@@ -114,7 +114,7 @@ Deploy without downloading the source or building on your server. The public [GH
 docker pull ghcr.io/zhtyyx/ioe:latest
 ```
 
-For a first deployment, follow the [image deployment guide](README.docker_en.md) to download the Compose configuration and `.env` template, set your secret key and allowed hosts, start the services, and create an administrator. The database, uploads, and backups use separate persistent volumes and survive container recreation.
+For a first deployment, follow the [image deployment guide](README.docker_en.md) to download the Compose configuration and `.env` template, set your secret key and allowed hosts, start the services, and create an administrator. The database, uploads, and backups use separate persistent volumes and survive container recreation. For teams preferring managed serverless PostgreSQL over local SQLite, see [Managed PostgreSQL with Neon](README.docker_en.md#managed-postgresql-with-neon).
 
 [GitHub Actions](.github/workflows/publish-image.yml) runs tests, verifies deployment, and publishes `latest` after pushes to `main`. Pushing a `v*` version tag publishes a versioned image. To update an existing configured deployment, back up your data and run:
 
