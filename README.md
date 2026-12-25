@@ -207,6 +207,8 @@ You can also support ongoing maintenance using the options below.
 
 Thanks to the [Linux DO community](https://linux.do/).
 
+This project is tested with BrowserStack.
+
 ## 📄 License
 
 IOE is available under the [MIT License](LICENSE). You may use, modify, and distribute it under the licence terms.
