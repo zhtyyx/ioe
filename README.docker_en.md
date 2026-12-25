@@ -82,6 +82,16 @@ docker compose down
 
 When moving an existing source deployment to the image, back it up and confirm its Compose project and volume names first. This configuration retains the logical names `db_volume`, `media_volume`, and `static_volume`. Existing host directories such as `logs/` and `backups/` are not automatically copied into the new volumes. Test migration on a copy before using the live database.
 
+## Managed PostgreSQL with Neon
+
+IOE defaults to SQLite for single-store self-hosting, and already bundles `psycopg2-binary` in `requirements.txt` for PostgreSQL deployments. If you prefer a managed serverless PostgreSQL database with branching and automated backups instead of managing a local SQLite volume, we recommend [Neon](https://neon.com/).
+
+Configure `DATABASES['default']` in `inventory/settings.py` with your Neon connection credentials (`django.db.backends.postgresql`, `sslmode=require`), then run migrations:
+
+```bash
+docker compose exec web python manage.py migrate
+```
+
 ## GitHub Actions publishing
 
 [Publish container image](.github/workflows/publish-image.yml) runs on pushes to `main`, pushes of `v*` tags, and manual dispatch:
