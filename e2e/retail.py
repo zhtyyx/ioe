@@ -39,6 +39,10 @@ class StoreBrowserTests(StaticLiveServerTestCase):
     def navigate(self, name):
         self.page.locator('.sidebar-nav').get_by_role('link', name=name).click()
 
+    def combobox(self, name):
+        # Before controls.js runs, the native select also has the combobox role.
+        return self.page.locator('.ioe-select').get_by_role('combobox', name=name, exact=True)
+
     def test_register_return_and_stock_reconciliation(self):
         page = self.page
         self.navigate('商品分类')
@@ -51,8 +55,8 @@ class StoreBrowserTests(StaticLiveServerTestCase):
         page.get_by_role('link', name='手动添加商品').click()
         page.get_by_label('商品条码').fill(self.barcode)
         page.get_by_label('商品名称').fill('山茶礼盒')
-        page.get_by_role('combobox', name='商品分类').click()
-        page.get_by_role('option', name='饮品').click()
+        self.combobox('商品分类').click()
+        page.get_by_role('listbox').get_by_role('option', name='饮品').click()
         page.get_by_label('颜色').fill('雾青')
         page.get_by_label('尺码').fill('礼盒装')
         page.get_by_label('售价').fill('25.00')
@@ -67,10 +71,10 @@ class StoreBrowserTests(StaticLiveServerTestCase):
         expect(quantity).to_have_text('0')
         for action, amount, expected in [('入库', '12', '12'), ('出库', '1', '11'), ('调整', '10', '10')]:
             row.get_by_role('link', name=action).click()
-            expect(page.get_by_role('combobox', name='商品')).to_contain_text('山茶礼盒')
+            expect(self.combobox('商品')).to_contain_text('山茶礼盒')
             if action == '调整':
-                page.get_by_role('combobox', name='调整方式').click()
-                page.get_by_role('option', name='设置为指定库存数量').click()
+                self.combobox('调整方式').click()
+                page.get_by_role('listbox').get_by_role('option', name='设置为指定库存数量').click()
             page.get_by_label('数量', exact=True).fill(amount)
             page.get_by_role('button', name='确认' + action).click()
             expect(quantity).to_have_text(expected)
