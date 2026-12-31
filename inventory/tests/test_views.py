@@ -30,6 +30,11 @@ class ViewTestCase(TestCase):
             email='test@example.com'
         )
         
+        self.user.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label='inventory',
+            codename__in=['view_inventory', 'view_member', 'view_product', 'add_product', 'view_sale', 'add_sale'],
+        ))
+
         # 创建测试管理员
         self.admin = User.objects.create_user(
             username='admin', 

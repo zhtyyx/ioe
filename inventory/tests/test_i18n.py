@@ -1,4 +1,4 @@
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -19,7 +19,10 @@ class LanguageSwitchTest(TestCase):
         self.assertNotContains(response, '用户登录')
 
     def test_dashboard_uses_english_after_language_switch(self):
-        User.objects.create_user(username='testuser', password='12345')
+        user = User.objects.create_user(username='testuser', password='12345')
+        user.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label='inventory', codename__in=['view_member', 'view_product', 'view_sale'],
+        ))
         self.client.login(username='testuser', password='12345')
         self.client.post(reverse('set_language'), {'language': 'en', 'next': reverse('index')})
 

@@ -12,7 +12,8 @@ from .retail import RetailCase
 
 
 class RegisterTests(RetailCase):
-    permissions = ('add_sale', 'change_member', 'change_inventory')
+    permissions = ('add_sale', 'view_sale', 'view_product', 'view_member', 'change_member',
+                   'view_inventory', 'change_inventory')
 
     def checkout(self, *lines, method='cash', **fields):
         data = {'payment_method': method, **fields}
@@ -176,7 +177,7 @@ class RegisterTests(RetailCase):
 
 
 class DraftSettlementTests(RetailCase):
-    permissions = ('add_sale',)
+    permissions = ('add_sale', 'view_sale')
 
     def setUp(self):
         super().setUp()

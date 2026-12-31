@@ -326,7 +326,11 @@
                     reader.onload = function(e) {
                         const imgPreview = document.querySelector('.image-preview');
                         if(imgPreview) {
-                            imgPreview.innerHTML = `<img src="${e.target.result}" class="img-fluid rounded" style="max-height: 200px;">`;
+                            const image = document.createElement('img');
+                            image.src = e.target.result;
+                            image.className = 'img-fluid rounded';
+                            image.style.maxHeight = '200px';
+                            imgPreview.replaceChildren(image);
                         }
                     }
                     reader.readAsDataURL(this.files[0]);

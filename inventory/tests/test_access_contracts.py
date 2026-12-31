@@ -4,7 +4,8 @@ from django.test import Client, TestCase
 from django.urls import URLPattern, get_resolver, reverse
 
 from inventory.models import (
-    Category, Inventory, InventoryCheck, InventoryTransaction, MemberTransaction, Product, RechargeRecord, Sale,
+    Category, Inventory, InventoryCheck, InventoryTransaction, Member, MemberTransaction,
+    Product, RechargeRecord, Sale,
 )
 from inventory.permissions import ROLES, setup_permissions
 
@@ -73,9 +74,8 @@ class RoleTests(TestCase):
 class AccessTests(RetailCase):
     permissions = ('add_sale', 'change_member', 'change_inventory')
 
-    def test_anonymous_business_pages_redirect_to_login_with_return_path(self):
-        self.client.logout()
-        routes = {
+    def business_routes(self):
+        return {
             (): (
                 'index', 'sale_list', 'sale_create', 'inventory_list', 'inventory_create',
                 'inventory_in', 'inventory_out', 'inventory_adjust', 'inventory_transaction_list',
@@ -105,6 +105,10 @@ class AccessTests(RetailCase):
             (self.product.barcode,): ('product_by_barcode', 'product_search_by_barcode'),
             (self.member.phone,): ('member_search_by_phone',),
         }
+
+    def test_anonymous_business_pages_redirect_to_login_with_return_path(self):
+        self.client.logout()
+        routes = self.business_routes()
         named_routes = {
             route.name for route in get_resolver().url_patterns if isinstance(route, URLPattern) and route.name
         }
@@ -116,6 +120,109 @@ class AccessTests(RetailCase):
                     url = reverse(name, args=args)
                     self.assertRedirects(self.client.get(url), f"{reverse('login')}?next={url}",
                                          fetch_redirect_response=False)
+
+    def test_account_without_permissions_can_only_open_home(self):
+        account = User.objects.create_user('no-access', password='retail-tests')
+        self.assertTrue(self.client.login(username=account.username, password='retail-tests'))
+        self.assertFalse(account.get_all_permissions())
+        home = self.client.get(reverse('index'))
+        self.assertEqual(home.status_code, 200)
+        for key in ('total_products', 'low_stock_products', 'today_sales_amount', 'sales_trend',
+                    'top_products', 'total_members', 'birthday_members', 'recent_logs'):
+            self.assertNotIn(key, home.context)
+        for args, names in self.business_routes().items():
+            for name in names:
+                if name == 'index':
+                    continue
+                with self.subTest(name=name):
+                    url = reverse(name, args=args)
+                    response = self.client.get(url)
+                    if url.startswith('/api/'):
+                        self.assertEqual(response.status_code, 403)
+                        self.assertEqual(response.json()['code'], 'permission_denied')
+                        self.assertFalse(response.json()['success'])
+                    elif name.startswith('user_'):
+                        self.assertEqual(response.status_code, 403)
+                    else:
+                        self.assertRedirects(response, reverse('index'), fetch_redirect_response=False)
+
+    def test_account_without_permissions_cannot_write(self):
+        account = User.objects.create_user('no-writes', password='retail-tests')
+        self.assertTrue(self.client.login(username=account.username, password='retail-tests'))
+        data = {'name': '新商品', 'category': self.category.pk, 'barcode': 'NO-WRITE', 'price': 8, 'cost': 3}
+        for name, args, payload in (
+            ('product_create', [], data), ('barcode_product_create', [], data),
+            ('product_edit', [self.product.pk], data), ('product_delete', [self.product.pk], {}),
+            ('product_import', [], {}), ('category_create', [], {'name': '新分类'}),
+            ('category_edit', [self.category.pk], {'name': '新分类'}),
+            ('category_delete', [self.category.pk], {}),
+            ('member_add_ajax', [], {'name': '新会员', 'phone': '13800000000'}),
+            ('member_delete', [self.member.pk], {}),
+            ('sale_create', [], {'products[0][id]': self.product.pk, 'products[0][price]': 10,
+                                 'products[0][quantity]': 1, 'payment_method': 'cash'}),
+        ):
+            with self.subTest(name=name):
+                response = self.client.post(reverse(name, args=args), payload)
+                self.assertRedirects(response, reverse('index'), fetch_redirect_response=False)
+        self.assertEqual(Product.objects.get().name, self.product.name)
+        self.assertTrue(Product.objects.get().is_active)
+        self.assertEqual(Category.objects.get().name, self.category.name)
+        self.assertTrue(Member.objects.get().is_active)
+        self.assertFalse(Sale.objects.exists())
+        self.assertStock(10)
+
+    def test_role_boundaries_for_catalog_and_checkout(self):
+        setup_permissions()
+        for role in ('inventory', 'sales', 'manager', 'admin', 'superuser'):
+            with self.subTest(role=role):
+                if role == 'superuser':
+                    account = User.objects.create_superuser(role, password='retail-tests')
+                else:
+                    account = User.objects.create_user(role, password='retail-tests')
+                    account.groups.add(Group.objects.get(name=ROLES[role]['name']))
+                self.assertTrue(self.client.login(username=account.username, password='retail-tests'))
+                if role == 'sales':
+                    for route, args in (('category_create', []), ('product_edit', [self.product.pk]),
+                                        ('member_edit', [self.member.pk]), ('member_level_create', [])):
+                        self.assertRedirects(self.client.get(reverse(route, args=args)), reverse('index'))
+                if role in ('manager', 'inventory', 'sales'):
+                    for route, pk in [('category_delete', self.category.pk), ('product_delete', self.product.pk)]:
+                        self.assertRedirects(self.client.get(reverse(route, args=[pk])), reverse('index'))
+                data = {'name': '可乐330ml', 'category': self.category.pk, 'price': 8, 'cost': 3,
+                        'initial_stock': 4, 'specification': '330ml'}
+                for route in ('product_create', 'barcode_product_create'):
+                    data['barcode'] = f'{role}-{route.replace("_", "-")}'
+                    response = self.client.post(reverse(route), data)
+                    if role == 'sales':
+                        self.assertRedirects(response, reverse('index'))
+                        self.assertFalse(Product.objects.filter(barcode=data['barcode']).exists())
+                    else:
+                        self.assertRedirects(response, reverse('product_list'))
+                        self.assertTrue(Product.objects.filter(barcode=data['barcode']).exists())
+                if role == 'sales':
+                    product = self.product
+                else:
+                    product = Product.objects.get(barcode=f'{role}-barcode-product-create')
+                before = product.inventory.quantity
+                results = self.client.get(reverse('product_search_api'), {'query': product.barcode}).json()
+                self.assertEqual(results['products'][0]['id'], product.pk)
+                for route in ('product_by_barcode', 'product_search_by_barcode'):
+                    lookup = self.client.get(reverse(route, args=[product.barcode])).json()
+                    self.assertEqual(lookup['product_id'], product.pk)
+                lookup = self.client.get(reverse('barcode_lookup'), {'barcode': product.barcode}).json()
+                self.assertEqual(lookup['product_id'], product.pk)
+                response = self.client.post(reverse('sale_create'), {
+                    'products[0][id]': product.pk, 'products[0][quantity]': 1,
+                    'products[0][price]': 8, 'payment_method': 'cash',
+                })
+                if role == 'inventory':
+                    self.assertRedirects(response, reverse('index'))
+                    self.assertFalse(Sale.objects.filter(operator=account).exists())
+                else:
+                    sale = Sale.objects.get(operator=account, status='COMPLETED')
+                    self.assertRedirects(response, reverse('sale_detail', args=[sale.pk]))
+                remaining = Inventory.objects.get(product=product).quantity
+                self.assertEqual(remaining, before if role == 'inventory' else before - 1)
 
     def test_login_page_rotates_csrf_and_logout_ends_session(self):
         client = Client(enforce_csrf_checks=True)

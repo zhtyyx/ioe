@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from inventory.permissions import permission_required
 from django.contrib import messages
 from django.http import JsonResponse, HttpResponse
 from django.contrib.contenttypes.models import ContentType
@@ -18,6 +19,7 @@ BARCODE_API_APP_SECRET = "your_app_secret"
 BARCODE_API_URL = "https://api.example.com/barcode"
 
 @login_required
+@permission_required('add_product')
 def barcode_product_create(request):
     """
     通过条码查询商品信息并创建商品的视图
@@ -83,15 +85,15 @@ def barcode_product_create(request):
                 initial_stock = 0
                 
             # 检查是否已存在该商品的库存记录
-            inventory, created = inventory.models.Inventory.objects.get_or_create(
+            inventory_record, created = inventory.models.Inventory.objects.get_or_create(
                 product=product,
                 defaults={'quantity': initial_stock}
             )
             
             # 如果已存在库存记录，则更新数量
             if not created:
-                inventory.quantity += initial_stock
-                inventory.save()
+                inventory_record.quantity += initial_stock
+                inventory_record.save()
             
             # 记录操作日志
             OperationLog.objects.create(
@@ -115,6 +117,7 @@ def barcode_product_create(request):
     })
 
 @login_required
+@permission_required('view_product')
 def barcode_lookup(request):
     """
     AJAX接口，用于查询条码信息
@@ -129,8 +132,8 @@ def barcode_lookup(request):
         product = inventory.models.Product.objects.get(barcode=barcode)
         # 获取库存信息
         try:
-            inventory = inventory.models.Inventory.objects.get(product=product)
-            stock = inventory.quantity
+            inventory_record = inventory.models.Inventory.objects.get(product=product)
+            stock = inventory_record.quantity
         except inventory.models.Inventory.DoesNotExist:
             stock = 0
             
@@ -166,11 +169,13 @@ def barcode_lookup(request):
             })
 
 @login_required
+@permission_required('view_product')
 def barcode_scan(request):
     """条码扫描页面，用于测试条码功能"""
     return render(request, 'inventory/barcode/barcode_scan.html')
 
 @login_required
+@permission_required('view_product')
 def product_by_barcode(request, barcode):
     """根据条码查询商品信息的API"""
     try:
@@ -238,6 +243,7 @@ def product_by_barcode(request, barcode):
                         'name': product.name,
                         'price': float(product.price),
                         'barcode': product.barcode,
+                        'specification': product.specification,
                         'stock': stock,
                         'category': product.category.name if product.category else ''
                     })
@@ -254,6 +260,7 @@ def product_by_barcode(request, barcode):
             })
 
 @login_required
+@permission_required('view_product')
 def scan_barcode(request):
     """条码扫描功能视图"""
     if request.method == 'POST':
@@ -325,6 +332,7 @@ def scan_barcode(request):
     return render(request, 'inventory/barcode/scan_barcode.html')
 
 @login_required
+@permission_required('view_product')
 def get_product_batches(request):
     """获取商品批次的API视图"""
     product_id = request.GET.get('product_id')
@@ -346,30 +354,35 @@ def get_product_batches(request):
 # 保留函数定义以维持API兼容性，但返回功能停用提示
 
 @login_required
+@permission_required('view_product')
 def generate_barcode_view(request, product_id=None):
     """生成商品条码视图 - 功能已停用"""
     messages.info(request, "条码生成功能已停用，因为您的商品已有条码。")
     return redirect('product_list')  # 重定向到商品列表页面
 
 @login_required
+@permission_required('view_product')
 def batch_barcode_view(request, batch_id=None):
     """生成批次条码视图 - 功能已停用"""
     messages.info(request, "批次条码生成功能已停用，因为您的商品已有条码。")
     return redirect('product_list')  # 重定向到商品列表页面
 
 @login_required
+@permission_required('view_product')
 def bulk_barcode_generation(request):
     """批量生成条码视图 - 功能已停用"""
     messages.info(request, "批量条码生成功能已停用，因为您的商品已有条码。")
     return redirect('product_list')  # 重定向到商品列表页面
 
 @login_required
+@permission_required('view_product')
 def barcode_template(request):
     """条码模板设置视图 - 功能已停用"""
     messages.info(request, "条码模板设置功能已停用，因为您的商品已有条码。")
     return redirect('product_list')  # 重定向到商品列表页面
 
 @login_required
+@permission_required('view_product')
 def product_search_api(request):
     """通过名称或其他字段搜索商品API"""
     query = request.GET.get('query', '')

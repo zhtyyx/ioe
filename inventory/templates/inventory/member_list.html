@@ -328,7 +328,9 @@
                 
                 // 更新下拉按钮文本
                 const btnText = this.textContent.trim();
-                document.getElementById('rechargedFilterDropdown').innerHTML = `<i class="bi bi-wallet me-1"></i> ${btnText}`;
+                const icon = document.createElement('i');
+                icon.className = 'bi bi-wallet me-1';
+                document.getElementById('rechargedFilterDropdown').replaceChildren(icon, ' ' + btnText);
                 
                 // 应用筛选
                 filterMembers();

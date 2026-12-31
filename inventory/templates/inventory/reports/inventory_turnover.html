@@ -136,7 +136,7 @@
         // 准备数据
         const labels = [
             {% for item in inventory_data %}
-                '{{ item.product_name }}',
+                '{{ item.product_name|escapejs }}',
             {% endfor %}
         ];
         

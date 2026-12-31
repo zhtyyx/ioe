@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from inventory.permissions import permission_required
 from django.contrib import messages
 from django.contrib.contenttypes.models import ContentType
 
@@ -8,12 +9,14 @@ from inventory.models import Category, OperationLog
 from inventory.forms import CategoryForm
 
 @login_required
+@permission_required('view_product')
 def category_list(request):
     """商品分类列表视图"""
     categories = Category.objects.all().order_by('name')
     return render(request, 'inventory/category_list.html', {'categories': categories})
 
 @login_required
+@permission_required('add_product')
 def category_create(request):
     """创建商品分类视图"""
     if request.method == 'POST':
@@ -38,6 +41,7 @@ def category_create(request):
     return render(request, 'inventory/category_form.html', {'form': form})
 
 @login_required
+@permission_required('change_product')
 def category_edit(request, category_id):
     """编辑商品分类视图"""
     category = get_object_or_404(Category, id=category_id)
@@ -64,6 +68,7 @@ def category_edit(request, category_id):
     return render(request, 'inventory/category_form.html', {'form': form, 'category': category})
 
 @login_required
+@permission_required('delete_product')
 def category_delete(request, category_id):
     category = get_object_or_404(Category, id=category_id)
     

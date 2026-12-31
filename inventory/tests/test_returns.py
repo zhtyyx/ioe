@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.test import Client
 from django.urls import reverse
 
@@ -11,7 +11,7 @@ from .retail import RetailCase
 
 
 class ReturnTests(RetailCase):
-    permissions = ('add_sale', 'void_sale')
+    permissions = ('add_sale', 'view_sale', 'view_member', 'void_sale')
 
     def checkout(self, method='balance'):
         response = self.client.post(reverse('sale_create'), {
@@ -104,6 +104,7 @@ class ReturnTests(RetailCase):
     def test_only_return_authority_can_reverse_a_completed_order(self):
         sale = self.checkout()
         user = User.objects.create_user('ordinary', password='retail-tests')
+        user.user_permissions.add(Permission.objects.get(content_type__app_label='inventory', codename='view_sale'))
         self.assertTrue(self.client.login(username=user.username, password='retail-tests'))
         url = reverse('sale_return', args=[sale.pk])
         self.assertNotContains(self.client.get(reverse('sale_detail', args=[sale.pk])), url)

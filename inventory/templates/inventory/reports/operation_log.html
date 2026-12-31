@@ -196,7 +196,7 @@
         // 准备数据
         const opLabels = [
             {% for op_stat in log_data.operator_stats %}
-                '{{ op_stat.operator__username }}',
+                '{{ op_stat.operator__username|escapejs }}',
             {% endfor %}
         ];
         

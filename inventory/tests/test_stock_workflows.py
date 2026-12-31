@@ -16,7 +16,7 @@ from .retail import RetailCase
 
 
 class StockTests(RetailCase):
-    permissions = ('change_inventory',)
+    permissions = ('change_inventory', 'view_inventory')
 
     def test_stock_and_audit_follow_each_movement(self):
         for route, action, amount, expected, movement, delta in (

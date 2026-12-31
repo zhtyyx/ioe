@@ -189,23 +189,10 @@
             $printContainer.css('grid-template-columns', `repeat(${columns}, 1fr)`);
             
             // 复制条码数据到打印区域
-            {% for item in barcode_data_list %}
-            let barcodeDiv = $('<div class="barcode-item"></div>');
-            barcodeDiv.append('<img src="data:image/png;base64,{{ item.barcode_data }}" alt="{{ item.product.name }}条码">');
-            
-            let infoDiv = $('<div class="barcode-info"></div>');
-            
-            if (showName) {
-                infoDiv.append('<p class="barcode-name mb-0"><strong>{{ item.product.name }}</strong></p>');
-            }
-            
-            if (showPrice) {
-                infoDiv.append('<p class="barcode-price mb-0">¥{{ item.price }}</p>');
-            }
-            
-            barcodeDiv.append(infoDiv);
-            $printContainer.append(barcodeDiv);
-            {% endfor %}
+            const items = $('#barcode-preview .barcode-item').clone();
+            items.find('.barcode-name').toggle(showName);
+            items.find('.barcode-price').toggle(showPrice);
+            $printContainer.append(items);
             
             // 显示打印区域
             $('.barcode-print-area').show();

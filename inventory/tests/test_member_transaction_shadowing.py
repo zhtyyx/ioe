@@ -17,7 +17,9 @@ class MemberBalanceTransactionTests(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="operator", password="secret")
-        self.user.user_permissions.add(Permission.objects.get(codename='change_member', content_type__app_label='inventory'))
+        self.user.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label='inventory', codename__in=['view_member', 'change_member'],
+        ))
         level = MemberLevel.objects.create(
             name="Standard", discount=Decimal("1.00"), points_threshold=0
         )

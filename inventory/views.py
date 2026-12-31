@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from inventory.permissions import permission_required
 from django.contrib import messages
 from django.db.models import F, Sum
 from .models import Product, Category, Inventory, Sale, SaleItem, InventoryTransaction, Member, MemberLevel, RechargeRecord
@@ -11,6 +12,8 @@ from django.utils import timezone
 import re
 
 
+@login_required
+@permission_required('view_product')
 def product_by_barcode(request, barcode):
     try:
         # 先尝试精确匹配条码
@@ -62,6 +65,8 @@ def product_by_barcode(request, barcode):
             return JsonResponse({'success': False, 'message': '未找到商品'})
 
 # 新增会员搜索API
+@login_required
+@permission_required('view_member')
 def member_search_by_phone(request, phone):
     """
     根据手机号搜索会员的API
@@ -131,21 +136,22 @@ from .forms import ProductForm, InventoryTransactionForm, SaleForm, SaleItemForm
 
 @login_required
 def index(request):
-    products = Product.objects.all()[:5]  # 获取最新的5个商品
-    low_stock_items = Inventory.objects.filter(quantity__lte=F('warning_level'))[:5]  # 获取库存预警商品
-    context = {
-        'products': products,
-        'low_stock_items': low_stock_items,
-    }
+    context = {}
+    if request.user.has_perm('inventory.view_product'):
+        context['products'] = Product.objects.all()[:5]
+    if request.user.has_perm('inventory.view_inventory'):
+        context['low_stock_items'] = Inventory.objects.filter(quantity__lte=F('warning_level'))[:5]
     return render(request, 'inventory/index.html', context)
 
 @login_required
+@permission_required('view_product')
 def product_list(request):
     products = Product.objects.all()
     categories = Category.objects.all()
     return render(request, 'inventory/product_list.html', {'products': products, 'categories': categories})
 
 @login_required
+@permission_required('view_inventory')
 def inventory_list(request):
     # 获取筛选参数
     category_id = request.GET.get('category', '')
@@ -193,11 +199,13 @@ def inventory_list(request):
     return render(request, 'inventory/inventory_list.html', context)
 
 @login_required
+@permission_required('view_sale')
 def sale_list(request):
     sales = Sale.objects.all().order_by('-created_at')
     return render(request, 'inventory/sale_list.html', {'sales': sales})
 
 @login_required
+@permission_required('view_sale')
 def sale_detail(request, sale_id):
     """销售单详情视图"""
     sale = get_object_or_404(Sale, pk=sale_id)
@@ -211,6 +219,7 @@ def sale_detail(request, sale_id):
     return render(request, 'inventory/sale_detail.html', context)
 
 @login_required
+@permission_required('add_product')
 def product_create(request):
     initial_data = {}
     
@@ -252,6 +261,7 @@ def product_create(request):
     })
 
 @login_required
+@permission_required('change_product')
 def product_edit(request, product_id):
     """编辑商品信息"""
     product = get_object_or_404(Product, id=product_id)
@@ -283,6 +293,7 @@ def product_edit(request, product_id):
     })
 
 @login_required
+@permission_required('change_inventory')
 def inventory_transaction_create(request):
     if request.method == 'POST':
         form = InventoryTransactionForm(request.POST)
@@ -303,6 +314,7 @@ def inventory_transaction_create(request):
     return render(request, 'inventory/inventory_form.html', {'form': form})
 
 @login_required
+@permission_required('add_sale')
 def sale_create(request):
     if request.method == 'POST':
         form = SaleForm(request.POST)
@@ -334,6 +346,7 @@ def sale_create(request):
     })
 
 @login_required
+@permission_required('add_sale')
 def sale_item_create(request, sale_id):
     sale = get_object_or_404(Sale, id=sale_id)
     if request.method == 'POST':
@@ -383,6 +396,7 @@ def sale_item_create(request, sale_id):
     })
 
 @login_required
+@permission_required('view_member')
 def member_list(request):
     sort_by = request.GET.get('sort', 'name')
     
@@ -408,6 +422,7 @@ def member_list(request):
     })
 
 @login_required
+@permission_required('add_member')
 def member_create(request):
     # 移除对当前用户是否已有会员记录的检查，允许管理员创建多个会员
     if request.method == 'POST':
@@ -423,6 +438,7 @@ def member_create(request):
     return render(request, 'inventory/member_form.html', {'form': form})
 
 @login_required
+@permission_required('change_member')
 def member_edit(request, member_id):
     member = get_object_or_404(Member, id=member_id)
     if request.method == 'POST':
@@ -436,6 +452,8 @@ def member_edit(request, member_id):
     return render(request, 'inventory/member_form.html', {'form': form})
 
 @login_required
+@permission_required('view_sale')
+@permission_required('view_member')
 def member_purchases(request):
     """会员消费记录查询视图"""
     search_term = request.GET.get('search', '')
@@ -470,12 +488,14 @@ def member_purchases(request):
     })
 
 @login_required
+@permission_required('view_member')
 def member_level_list(request):
     """会员等级列表视图"""
     levels = MemberLevel.objects.all().order_by('points_threshold')
     return render(request, 'inventory/member_level_list.html', {'levels': levels})
 
 @login_required
+@permission_required('change_member')
 def member_level_create(request):
     """创建会员等级视图"""
     from .forms import MemberLevelForm
@@ -492,6 +512,7 @@ def member_level_create(request):
     return render(request, 'inventory/member_level_form.html', {'form': form})
 
 @login_required
+@permission_required('change_member')
 def member_level_edit(request, level_id):
     """编辑会员等级视图"""
     from .forms import MemberLevelForm
@@ -509,6 +530,7 @@ def member_level_edit(request, level_id):
     return render(request, 'inventory/member_level_form.html', {'form': form, 'level': level})
 
 @login_required
+@permission_required('change_member')
 def member_recharge(request, member_id):
     """会员充值视图"""
     member = get_object_or_404(Member, id=member_id)
@@ -556,6 +578,7 @@ def member_recharge(request, member_id):
     })
 
 @login_required
+@permission_required('view_member')
 def member_recharge_records(request, member_id):
     """会员充值记录视图"""
     member = get_object_or_404(Member, id=member_id)
@@ -567,6 +590,7 @@ def member_recharge_records(request, member_id):
     })
 
 @login_required
+@permission_required('view_reports')
 def birthday_members_report(request):
     """当月生日会员报表"""
     # 获取当前月份
@@ -616,6 +640,7 @@ def birthday_members_report(request):
     return render(request, 'inventory/birthday_members_report.html', context)
 
 @login_required
+@permission_required('view_member')
 def member_details(request, member_id):
     """会员详细信息视图，包括消费记录和充值记录"""
     member = get_object_or_404(Member, id=member_id)
@@ -634,6 +659,7 @@ def member_details(request, member_id):
 
 # 报表中心相关视图
 @login_required
+@permission_required('view_reports')
 def reports_index(request):
     """报表中心首页，显示所有可用报表及其统计信息"""
     # 获取当月生日会员数量
@@ -671,6 +697,7 @@ def reports_index(request):
     return render(request, 'inventory/reports_index.html', context)
 
 @login_required
+@permission_required('add_member')
 def member_add_ajax(request):
     """AJAX添加会员"""
     if request.method == 'POST':

@@ -28,6 +28,8 @@ from inventory.utils import generate_thumbnail
 from inventory.services import product_service
 
 
+@login_required
+@permission_required('view_product')
 def product_by_barcode(request, barcode):
     """根据条码查询商品信息的API"""
     try:
@@ -100,6 +102,7 @@ def _catalog(params):
 
 
 @login_required
+@permission_required('view_product')
 def product_list(request):
     """商品列表视图"""
     products = _catalog(request.GET)
@@ -150,6 +153,7 @@ def product_list(request):
 
 
 @login_required
+@permission_required('view_product')
 def product_detail(request, pk):
     """商品详情视图"""
     product = get_object_or_404(Product.objects.select_related('category'), pk=pk)
@@ -178,6 +182,7 @@ def product_detail(request, pk):
 
 
 @login_required
+@permission_required('add_product')
 def product_create(request):
     """创建商品视图"""
     if request.method == 'POST':
@@ -259,6 +264,7 @@ def product_create(request):
 
 
 @login_required
+@permission_required('change_product')
 def product_update(request, pk):
     """更新商品视图"""
     product = get_object_or_404(Product, pk=pk)
@@ -345,6 +351,7 @@ def product_update(request, pk):
 
 
 @login_required
+@permission_required('delete_product')
 def product_delete(request, pk):
     """删除商品视图"""
     product = get_object_or_404(Product, pk=pk)
@@ -367,6 +374,7 @@ def product_delete(request, pk):
 
 
 @login_required
+@permission_required('view_product')
 def product_category_list(request):
     """商品分类列表视图"""
     # 获取筛选参数
@@ -407,6 +415,7 @@ def product_category_list(request):
 
 
 @login_required
+@permission_required('add_product')
 def product_category_create(request):
     """创建商品分类视图"""
     if request.method == 'POST':
@@ -428,6 +437,7 @@ def product_category_create(request):
 
 
 @login_required
+@permission_required('change_product')
 def product_category_update(request, pk):
     """更新商品分类视图"""
     category = get_object_or_404(Category, pk=pk)
@@ -452,6 +462,7 @@ def product_category_update(request, pk):
 
 
 @login_required
+@permission_required('delete_product')
 def product_category_delete(request, pk):
     """删除商品分类视图"""
     category = get_object_or_404(Category, pk=pk)
@@ -486,6 +497,7 @@ def product_category_delete(request, pk):
 
 
 @login_required
+@permission_required('change_product')
 def product_batch_create(request, product_id):
     """创建商品批次视图"""
     product = get_object_or_404(Product, pk=product_id)
@@ -521,6 +533,7 @@ def product_batch_create(request, product_id):
 
 
 @login_required
+@permission_required('change_product')
 def product_batch_update(request, pk):
     """更新商品批次视图"""
     batch = get_object_or_404(ProductBatch, pk=pk)
@@ -547,6 +560,7 @@ def product_batch_update(request, pk):
 
 
 @login_required
+@permission_required('add_product')
 def product_bulk_create(request):
     """批量创建商品视图"""
     if request.method == 'POST':

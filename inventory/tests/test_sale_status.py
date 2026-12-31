@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.core.exceptions import ValidationError
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -23,6 +23,9 @@ class SaleStatusTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username='cashier', password='secret')
+        self.user.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label='inventory', codename__in=['view_sale', 'add_sale'],
+        ))
         self.client = Client()
         self.client.login(username='cashier', password='secret')
 

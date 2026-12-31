@@ -39,6 +39,7 @@ def _normalize_payment_method(payment_method):
 
 
 @login_required
+@permission_required('view_sale')
 def sale_list(request):
     """销售单列表视图"""
     today = timezone.localdate()
@@ -88,6 +89,7 @@ def sale_list(request):
     return render(request, 'inventory/sale_list.html', context)
 
 @login_required
+@permission_required('view_sale')
 def sale_detail(request, sale_id):
     """销售单详情视图"""
     sale = get_object_or_404(Sale, pk=sale_id)
@@ -182,6 +184,7 @@ def _checkout_items(data):
 
 
 @login_required
+@permission_required('add_sale')
 def sale_create(request):
     """收银台整单提交。任一明细、扣款或流水失败时回滚整笔交易。"""
     form = SaleForm(request.POST if request.method == 'POST' else None)
@@ -222,6 +225,7 @@ def sale_create(request):
 
 
 @login_required
+@permission_required('add_sale')
 def sale_item_create(request, sale_id):
     """添加销售单商品视图"""
     sale = get_object_or_404(Sale, id=sale_id)
@@ -288,6 +292,7 @@ def sale_item_create(request, sale_id):
     })
 
 @login_required
+@permission_required('add_sale')
 def sale_complete(request, sale_id):
     """完成销售视图"""
     sale = get_object_or_404(Sale, id=sale_id)
@@ -348,6 +353,7 @@ def sale_return(request, sale_id):
 
 
 @login_required
+@permission_required('add_sale')
 def sale_cancel(request, sale_id):
     """取消销售单视图"""
     sale = get_object_or_404(Sale, id=sale_id)
@@ -396,6 +402,7 @@ def sale_cancel(request, sale_id):
     return render(request, 'inventory/sale_cancel.html', {'sale': sale})
 
 @login_required
+@permission_required('add_sale')
 @require_POST
 def sale_delete_item(request, sale_id, item_id):
     """删除销售单商品视图"""
@@ -440,6 +447,8 @@ def sale_delete_item(request, sale_id, item_id):
     return redirect('sale_item_create', sale_id=sale.id)
 
 @login_required
+@permission_required('view_sale')
+@permission_required('view_member')
 def member_purchases(request):
     """会员购买历史报表"""
     member_id = request.GET.get('member_id')
@@ -504,6 +513,7 @@ def member_purchases(request):
     return render(request, 'inventory/member_purchase_details.html', context)
 
 @login_required
+@permission_required('view_reports')
 def birthday_members_report(request):
     """生日会员报表"""
     month = request.GET.get('month')

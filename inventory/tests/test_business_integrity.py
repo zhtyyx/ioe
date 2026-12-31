@@ -69,6 +69,7 @@ class BusinessIntegrityTests(TestCase):
         self.assertEqual(self.inventory.quantity, before, 'Updating existing item price deducted quantity again')
 
     def test_home_sales_excludes_cancelled_orders(self):
+        self.user.user_permissions.add(Permission.objects.get(content_type__app_label='inventory', codename='view_sale'))
         Sale.objects.create(operator=self.user, status='COMPLETED', total_amount=20, final_amount=20)
         Sale.objects.create(operator=self.user, status='CANCELLED', total_amount=100, final_amount=100)
         response = self.client.get(reverse('index'))

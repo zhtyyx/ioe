@@ -7,6 +7,7 @@ from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.urls import reverse
 from playwright.sync_api import expect, sync_playwright
 
+from inventory.models import Category, Inventory, Member, MemberLevel, Product, Sale
 from inventory.permissions import ROLES, setup_permissions
 
 
@@ -113,6 +114,25 @@ class StoreBrowserTests(StaticLiveServerTestCase):
         expect(movements).to_have_count(5)
         expect(movements.filter(has_text='整单退货')).to_contain_text('+2')
         expect(movements.filter(has_text='销售单号')).to_contain_text('-2')
+
+    def test_checkout_treats_stored_values_as_text(self):
+        payload = '<img src=x onerror="window.__xss=1">可乐330ml'
+        category = Category.objects.create(name='饮品')
+        level = MemberLevel.objects.create(name='银卡', discount=1, points_threshold=0)
+        product = Product.objects.create(
+            name=payload, specification=payload, barcode=self.barcode, category=category, price=8, cost=3,
+        )
+        Inventory.objects.create(product=product, quantity=5)
+        # Exercise the renderer even with a legacy value outside today's phone form constraints.
+        member = Member.objects.create(name=payload, phone=payload, level=level)
+        Member.objects.create(name='可乐对照', phone='13800000001', level=level)
+        self.navigate('收银台')
+        check = Path(__file__).with_name('checkout_security.js').read_text(encoding='utf-8')
+        self.assertTrue(self.page.evaluate(check, payload))
+        self.page.locator('.checkout-btn').click()
+        expect(self.page.get_by_text('已完成', exact=True)).to_be_visible()
+        self.assertEqual(Sale.objects.get().member_id, member.pk)
+        self.assertIsNone(self.page.evaluate('window.__xss'))
 
     def test_import_and_export_catalog(self):
         page = self.page

@@ -38,7 +38,7 @@ class ReviewRegressionTest(TestCase):
     def setUp(self):
         self.user.user_permissions.add(*Permission.objects.filter(
             content_type__app_label='inventory',
-            codename__in=['change_member', 'change_inventory'],
+            codename__in=['change_member', 'change_inventory', 'add_sale', 'view_sale'],
         ))
         self.client.force_login(self.user)
 

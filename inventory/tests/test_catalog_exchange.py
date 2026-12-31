@@ -10,7 +10,7 @@ from .retail import RetailCase
 
 
 class CatalogExchangeTests(RetailCase):
-    permissions = ('add_product', 'view_product')
+    permissions = ('add_product', 'view_product', 'change_product', 'view_inventory')
 
     def upload(self, data):
         return self.client.post(reverse('product_import'), {

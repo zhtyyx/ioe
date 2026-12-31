@@ -1,6 +1,6 @@
 from django.test import TestCase, Client
 from django.urls import reverse
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from decimal import Decimal
 
 from inventory.models import (
@@ -28,6 +28,9 @@ class IntegrationTestCase(TestCase):
         )
         
         # 创建客户端
+        self.user.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label='inventory', codename__in=['view_sale', 'add_sale'],
+        ))
         self.client = Client()
         self.client.login(username='testuser', password='12345')
         

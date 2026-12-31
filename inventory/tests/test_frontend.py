@@ -17,6 +17,7 @@ class InventoryFrontendTest(TestCase):
         cls.user.user_permissions.add(Permission.objects.get(
             content_type__app_label='inventory', codename='change_inventory',
         ))
+        cls.user.user_permissions.add(Permission.objects.get(content_type__app_label='inventory', codename='view_inventory'))
         cls.product = Product.objects.create(
             name='Test product', barcode='frontend-product',
             category=Category.objects.create(name='Test category'),
@@ -97,6 +98,37 @@ class UIPageRegressionTest(TestCase):
         self.member.refresh_from_db()
         self.assertTrue(self.product.is_active)
         self.assertTrue(self.member.is_active)
+
+    def test_member_level_badge_escapes_name_and_color(self):
+        from django.template import Context, Template
+
+        level = self.member.level
+        level.name = '<img src=x onerror="window.__xss=1">可乐330ml'
+        level.color = 'red" onmouseover="bad'
+        level.is_default = True
+        html = Template('{% load inventory_tags %}{% level_badge level %}').render(Context({'level': level}))
+        self.assertIn('&lt;img src=x onerror=&quot;window.__xss=1&quot;&gt;可乐330ml', html)
+        self.assertNotIn('<img', html)
+        self.assertNotIn('" onmouseover=', html)
+        self.assertIn('bi-star-fill', html)
+
+    def test_catalog_labels_remain_literal_in_html_and_script(self):
+        from django.template.loader import render_to_string
+        from django.utils.html import escape, escapejs
+        from inventory.forms import TopProductsForm
+
+        name = r"""茶\'</script><img src=x onerror="window.__xss=1">"""
+        self.product.name = name
+        self.product.save(update_fields=['name'])
+        response = self.client.get(reverse('product_list'), {'search': name})
+        self.assertContains(response, escape(name))
+        self.assertNotContains(response, '<img src=x onerror=')
+        chart = render_to_string('inventory/reports/top_products.html', {
+            'form': TopProductsForm(),
+            'top_products': [{'name': name, 'quantity_sold': 1, 'total_sales': 10}],
+        }, request=response.wsgi_request)
+        self.assertIn(str(escapejs(name)), chart)
+        self.assertNotIn('<img src=x onerror=', chart)
 
     def test_member_purchase_summary_and_search(self):
         response = self.client.get(reverse('member_purchases'))

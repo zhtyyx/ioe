@@ -1,5 +1,6 @@
 from django import template
 import json
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
 register = template.Library()
@@ -56,14 +57,8 @@ def level_badge(level):
     # 使用等级的颜色属性，默认为primary
     color = level.color if hasattr(level, 'color') and level.color else 'primary'
     
-    # 构建徽章HTML
-    badge = f'<span class="badge bg-{color}">{level.name}</span>'
-    
-    # 如果是默认等级，添加特殊标记
-    if hasattr(level, 'is_default') and level.is_default:
-        badge = f'<span class="badge bg-{color}">{level.name} <i class="bi bi-star-fill ms-1"></i></span>'
-    
-    return mark_safe(badge)
+    star = mark_safe(' <i class="bi bi-star-fill ms-1"></i>') if getattr(level, 'is_default', False) else ''
+    return format_html('<span class="badge bg-{}">{}{}</span>', color, level.name, star)
 
 @register.inclusion_tag('inventory/member/tags/level_selector.html')
 def level_selector(levels, selected_id=None):

@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
+from inventory.permissions import permission_required
 from django.contrib import messages
 from django.http import JsonResponse
 from django.contrib.contenttypes.models import ContentType
@@ -11,6 +12,7 @@ from . import forms
 from .ali_barcode_service import AliBarcodeService
 
 @login_required
+@permission_required('add_product')
 def barcode_product_create(request):
     """
     通过条码查询商品信息并创建商品的视图
@@ -115,6 +117,7 @@ def barcode_product_create(request):
     })
 
 @login_required
+@permission_required('view_product')
 def barcode_lookup(request):
     """
     AJAX接口，用于查询条码信息

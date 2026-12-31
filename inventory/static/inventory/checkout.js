@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        fetch(`/api/product/search/barcode/${barcode}/`)
+        fetch(`/api/product/search/barcode/${encodeURIComponent(barcode)}/`)
             .then(response => {
                 if (!response.ok) {
                     console.error(`[API Error] Network response was not ok for barcode ${barcode}:`, response.status, response.statusText);
@@ -171,7 +171,7 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        fetch(`/api/member/search/${query}/`)
+        fetch(`/api/member/search/${encodeURIComponent(query)}/`)
             .then(response => {
                 if (!response.ok) {
                     throw new Error('网络请求失败');
@@ -195,8 +195,16 @@ document.addEventListener('DOMContentLoaded', function() {
             });
     }
 
+    function validId(id) {
+        return /^[1-9]\d*$/.test(String(id)) && Number.isSafeInteger(Number(id));
+    }
+
     // 选择会员
     window.selectMember = function(memberId, memberName, discountRate, phone) {
+        if (!validId(memberId)) {
+            showAlert('error', '会员ID无效');
+            return;
+        }
         // 设置会员ID
         if (memberIdInput) {
             memberIdInput.value = memberId;
@@ -226,7 +234,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // 编辑会员
     window.editMember = function() {
         const memberId = memberIdInput ? memberIdInput.value : '';
-        if (!memberId) {
+        if (!validId(memberId)) {
             showAlert('warning', '请先选择会员');
             return;
         }
@@ -252,117 +260,38 @@ document.addEventListener('DOMContentLoaded', function() {
         showAlert('info', '已清除会员信息');
     }
 
-    // 商品选择模态框 (确保添加事件监听时使用标准化的数据)
     function showProductSelectionModal(products) {
-        const modalBody = document.getElementById('product-selection-content');
-        if (!modalBody) return;
-
-        modalBody.innerHTML = '';
-
-        products.forEach(product => {
-            const productItem = document.createElement('div');
-            productItem.className = 'card mb-2';
-            // **使用标准化后的 product 对象的属性**
-            productItem.innerHTML = `
-                <div class="card-body">
-                    <h5 class="card-title">${product.name}</h5>
-                    <p class="card-text">价格: ¥${product.price.toFixed(2)} | 库存: ${product.stock}</p>
-                    <button class="btn btn-primary select-product-btn">
-                        选择此商品
-                    </button>
-                </div>
-            `;
-            // **将标准化数据直接附加到按钮上**
-            const selectButton = productItem.querySelector('.select-product-btn');
-            if (selectButton) {
-                // 移除旧的 data-* 属性方式，直接存储对象引用
-                selectButton._productData = product;
-                selectButton.addEventListener('click', function() {
-                     // 直接使用存储的对象
-                     addProductToList(this._productData);
-                     // 关闭模态框
-                     const modal = bootstrap.Modal.getInstance(document.getElementById('product-selection-modal'));
-                     if (modal) modal.hide();
-                });
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('product-selection-modal'));
+        const body = document.getElementById('product-selection-content');
+        body.replaceChildren(...products.map(product => saleSelectionCard(
+            product.name, `价格: ¥${product.price.toFixed(2)} | 库存: ${product.stock}`,
+            'select-product-btn', '选择此商品', () => {
+                addProductToList(product);
+                modal.hide();
             }
-            modalBody.appendChild(productItem);
-        });
-
-        // 移除旧的选择器和事件绑定逻辑
-        // document.querySelectorAll('.select-product-btn').forEach(btn => { ... });
-
-        // 显示模态框
-        const modalElement = document.getElementById('product-selection-modal');
-        if (!modalElement) return;
-        const modal = new bootstrap.Modal(modalElement);
+        )));
         modal.show();
     }
 
-    // 会员选择模态框
     function showMemberSelectionModal(members) {
-        const modalBody = document.getElementById('member-selection-content');
-        if (!modalBody) return;
-
-        modalBody.innerHTML = '';
-
-        members.forEach(member => {
-            const memberItem = document.createElement('div');
-            memberItem.className = 'card mb-2';
-            memberItem.innerHTML = `
-                <div class="card-body">
-                    <h5 class="card-title">${member.member_name}</h5>
-                    <p class="card-text">电话: ${member.member_phone}</p>
-                    <button class="btn btn-primary select-member-btn"
-                        data-id="${member.member_id}"
-                        data-name="${member.member_name}"
-                        data-phone="${member.member_phone}"
-                        data-discount="${member.discount_rate || 1}">
-                        选择此会员
-                    </button>
-                </div>
-            `;
-            modalBody.appendChild(memberItem);
-        });
-
-        // 添加选择事件
-        document.querySelectorAll('.select-member-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                const memberId = this.dataset.id;
-                const memberName = this.dataset.name;
-                const phone = this.dataset.phone;
-                const discountRate = parseFloat(this.dataset.discount);
-
-                selectMember(memberId, memberName, discountRate, phone);
-
-                // 关闭模态框
-                const modalElement = document.getElementById('member-selection-modal');
-                if (modalElement) {
-                    const modal = bootstrap.Modal.getInstance(modalElement);
-                    if (modal) {
-                         modal.hide();
-                         // **在模态框隐藏后，将焦点移回会员搜索框**
-                         modalElement.addEventListener('hidden.bs.modal', () => {
-                              const memberSearchInputElement = document.getElementById('member-search-input');
-                              if (memberSearchInputElement) {
-                                   memberSearchInputElement.focus();
-                              }
-                         }, { once: true }); // 确保事件只触发一次
-                    }
-                }
-            });
-        });
-
-        // 显示模态框
-        const modalElementToShow = document.getElementById('member-selection-modal');
-        if (!modalElementToShow) return;
-        const modal = new bootstrap.Modal(modalElementToShow);
+        const element = document.getElementById('member-selection-modal');
+        const modal = bootstrap.Modal.getOrCreateInstance(element);
+        const body = document.getElementById('member-selection-content');
+        body.replaceChildren(...members.map(member => saleSelectionCard(
+            member.member_name, `电话: ${member.member_phone}`,
+            'select-member-btn', '选择此会员', () => {
+                selectMember(member.member_id, member.member_name, member.discount_rate ?? 1, member.member_phone);
+                element.addEventListener('hidden.bs.modal', () => memberSearchInput?.focus(), { once: true });
+                modal.hide();
+            }
+        )));
         modal.show();
     }
 
     // 将商品添加到列表
     window.addProductToList = function(product) {
         // **增加参数校验**
-        if (!product || typeof product !== 'object' || !product.id) {
+        if (!validId(product?.id)) {
             console.error("[addProductToList] Invalid product data received:", product);
             showAlert('error', '无法添加商品：商品数据无效');
             return;
@@ -376,7 +305,9 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         // 检查商品是否已存在
-        const existingRow = productTableBody.querySelector(`tr[data-product-id="${product.id}"]`);
+        const existingRow = Array.from(productTableBody.rows).find(
+            row => row.dataset.productId === String(product.id)
+        );
         if (existingRow) {
             // 增加数量
             const quantityInput = existingRow.querySelector('.quantity-input');
@@ -401,64 +332,34 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        // --- 开始添加新行 ---
         const newRow = document.createElement('tr');
+        const stock = Number(product.stock);
+        const price = Number(product.price);
         newRow.dataset.productId = product.id;
-        newRow.dataset.maxStock = product.stock;
-        newRow.dataset.productName = product.name; // 添加额外数据属性
-        const price = parseFloat(product.price) || 0; // 确保 price 已定义
+        newRow.dataset.maxStock = Number.isSafeInteger(stock) ? stock : 0;
 
-        // **构建 row HTML**
-        const rowHTML = `
-            <td>${product.name}
-                <input type="hidden" class="product-id-input" name="temp_product_id" value="${product.id}">
-                <span class="d-none product-id-display">${product.id}</span>
-            </td>
+        // Only the fixed controls are markup. Fill every API value through DOM properties.
+        newRow.innerHTML = `
+            <td></td>
             <td>
                 <div class="quantity-control">
                     <button type="button" class="btn btn-sm btn-outline-secondary decrease-btn">-</button>
-                    <input type="number" class="form-control form-control-sm quantity-input" value="1" min="1" max="${product.stock || 9999}" style="width: 60px;">
+                    <input type="number" class="form-control form-control-sm quantity-input" value="1" min="1" style="width: 60px;">
                     <button type="button" class="btn btn-sm btn-outline-secondary increase-btn">+</button>
                 </div>
             </td>
-            <td>¥<input type="number" step="0.01" class="form-control form-control-sm price-input" value="${price.toFixed(2)}" style="width: 90px;"></td>
-            <td>${product.spec || '无规格'}</td>
-            <td class="text-end subtotal">¥${price.toFixed(2)}</td>
+            <td>¥<input type="number" step="0.01" class="form-control form-control-sm price-input" style="width: 90px;"></td>
+            <td></td>
+            <td class="text-end subtotal"></td>
             <td class="text-center">
                 <button type="button" class="btn btn-outline-danger btn-sm delete-btn">
                     <i class="bi bi-trash"></i>
                 </button>
             </td>
         `;
-        newRow.innerHTML = rowHTML;
-
-        // **在追加前进行状态检查**
-        if (productTableBody) {
-        } else {
-             console.error("[addProductToList] Before appendChild: productTableBody is null or undefined!");
-             showAlert('error', '内部错误：无法定位商品列表。');
-             return; // 如果 tbody 没了，就不能继续了
-        }
-
-        // **执行追加操作**
-        try {
-            productTableBody.appendChild(newRow);
-
-            // **在追加后进行验证**
-            const addedRowCheck = productTableBody.querySelector(`tr[data-product-id="${product.id}"]`);
-            if (addedRowCheck && addedRowCheck.parentElement === productTableBody) {
-            } else {
-                 console.error(`[addProductToList] Verification FAILED: Row for product ${product.id} NOT found or not attached correctly after appendChild!`);
-                 console.error(`[addProductToList] Checking last child:`, productTableBody.lastChild);
-                 showAlert('error', `无法将商品 ${product.name} 正确添加到列表！请检查控制台。`);
-                 // 考虑是否需要移除可能错误添加的行？ newRow.remove();
-                 return; // 如果验证失败，停止后续操作
-            }
-        } catch (error) {
-            console.error("[addProductToList] Error during appendChild:", error);
-            showAlert('error', `添加商品时发生错误: ${error.message}`);
-            return;
-        }
+        newRow.cells[0].textContent = product.name;
+        newRow.cells[3].textContent = product.spec || '无规格';
+        productTableBody.appendChild(newRow);
 
         // --- 绑定事件 ---
         const decreaseBtn = newRow.querySelector('.decrease-btn');
@@ -466,6 +367,10 @@ document.addEventListener('DOMContentLoaded', function() {
         const quantityInput = newRow.querySelector('.quantity-input');
         const priceInput = newRow.querySelector('.price-input');
         const deleteBtn = newRow.querySelector('.delete-btn');
+
+        quantityInput.max = Number(newRow.dataset.maxStock) || 9999;
+        priceInput.value = Number.isFinite(price) ? price.toFixed(2) : '0.00';
+        updateRowSubtotal(newRow);
 
         // 减少数量
         if (decreaseBtn && quantityInput) {
@@ -835,7 +740,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
         Toast.fire({
             icon: type,
-            title: message
+            titleText: String(message)
         });
     }
 

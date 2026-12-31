@@ -124,7 +124,7 @@
         // 准备数据
         const labels = [
             {% for product in top_products %}
-                '{{ product.name }}',
+                '{{ product.name|escapejs }}',
             {% endfor %}
         ];
         

@@ -24,6 +24,7 @@ from inventory.forms import InventoryTransactionForm
 
 
 @login_required
+@permission_required('view_inventory')
 def inventory_list(request):
     """库存列表视图"""
     category_id = request.GET.get('category', '')
@@ -68,6 +69,7 @@ def inventory_list(request):
 
 
 @login_required
+@permission_required('view_inventory')
 def inventory_transaction_list(request):
     """库存交易记录列表，显示所有入库、出库和调整记录"""
     transaction_type = request.GET.get('type', '')

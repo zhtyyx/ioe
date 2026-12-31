@@ -23,6 +23,7 @@ from datetime import timedelta
 
 
 @login_required
+@permission_required('view_member')
 def member_search_by_phone(request, phone):
     """
     根据手机号搜索会员的API
@@ -93,6 +94,7 @@ def member_search_by_phone(request, phone):
 
 
 @login_required
+@permission_required('view_member')
 def member_list(request):
     """会员列表视图"""
     search_query = request.GET.get('search', '')
@@ -151,6 +153,7 @@ def member_list(request):
 
 
 @login_required
+@permission_required('view_member')
 def member_detail(request, pk):
     """会员详情视图"""
     member = get_object_or_404(Member, pk=pk)
@@ -180,6 +183,7 @@ def member_detail(request, pk):
 
 
 @login_required
+@permission_required('add_member')
 def member_create(request):
     """创建会员视图"""
     if request.method == 'POST':
@@ -219,6 +223,7 @@ def member_create(request):
 
 
 @login_required
+@permission_required('change_member')
 def member_update(request, pk):
     """更新会员视图"""
     member = get_object_or_404(Member, pk=pk)
@@ -247,6 +252,7 @@ def member_update(request, pk):
 
 
 @login_required
+@permission_required('change_member')
 def member_delete(request, pk):
     """删除会员视图"""
     member = get_object_or_404(Member, pk=pk)
@@ -269,6 +275,7 @@ def member_delete(request, pk):
 
 
 @login_required
+@permission_required('view_member')
 def member_level_list(request):
     """会员等级列表视图"""
     levels = MemberLevel.objects.all().order_by('priority')
@@ -283,6 +290,7 @@ def member_level_list(request):
 
 
 @login_required
+@permission_required('change_member')
 def member_level_create(request):
     """创建会员等级视图"""
     if request.method == 'POST':
@@ -306,6 +314,7 @@ def member_level_create(request):
 
 
 @login_required
+@permission_required('change_member')
 def member_level_update(request, pk):
     """更新会员等级视图"""
     level = get_object_or_404(MemberLevel, pk=pk)
@@ -330,6 +339,7 @@ def member_level_update(request, pk):
 
 
 @login_required
+@permission_required('change_member')
 def member_level_delete(request, pk):
     """删除会员等级视图"""
     level = get_object_or_404(MemberLevel, pk=pk)
@@ -376,6 +386,7 @@ def member_level_delete(request, pk):
 
 
 @login_required
+@permission_required('add_member')
 def member_import(request):
     """导入会员视图"""
     if request.method == 'POST':
@@ -440,6 +451,7 @@ def member_import(request):
 
 
 @login_required
+@permission_required('view_member')
 def member_export(request):
     """导出会员视图"""
     level_id = request.GET.get('level', '')
@@ -582,6 +594,7 @@ def member_recharge(request, pk):
 
 
 @login_required
+@permission_required('view_member')
 def member_recharge_records(request, pk):
     """会员充值记录视图"""
     member = get_object_or_404(Member, pk=pk)
@@ -654,6 +667,7 @@ def member_level_edit(request, pk):
     return member_level_update(request, pk)
 
 @login_required
+@permission_required('add_member')
 def member_add_ajax(request):
     """
     通过AJAX添加会员的视图函数

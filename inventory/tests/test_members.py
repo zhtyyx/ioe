@@ -124,7 +124,7 @@ class MemberProfileTests(RetailCase):
 
 
 class MemberAccountTests(RetailCase):
-    permissions = ('change_member',)
+    permissions = ('change_member', 'view_member')
 
     def test_threshold_changes_record_level_direction_and_actor(self):
         gold = MemberLevel.objects.create(name='金卡', discount=Decimal('0.8'), points_threshold=10)

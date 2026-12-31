@@ -15,6 +15,7 @@ class ProductDetailTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user(username='detail-viewer')
+        cls.user.user_permissions.add(Permission.objects.get(content_type__app_label='inventory', codename='view_product'))
         cls.product = Product.objects.create(
             name='详情测试商品', barcode='DETAIL-001',
             category=Category.objects.create(name='详情测试分类'),

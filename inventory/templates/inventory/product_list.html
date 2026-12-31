@@ -242,17 +242,17 @@
                 
                 // 添加排序参数 (如果存在)
                 {% if sort_by %}
-                url += (url.endsWith('?') ? '' : '&') + 'sort={{ sort_by }}';
+                url += (url.endsWith('?') ? '' : '&') + 'sort={{ sort_by|urlencode|escapejs }}';
                 {% endif %}
                 
                 // 添加搜索参数 (如果存在)
                 {% if search_query %}
-                url += (url.endsWith('?') ? '' : '&') + 'search={{ search_query }}';
+                url += (url.endsWith('?') ? '' : '&') + 'search={{ search_query|urlencode|escapejs }}';
                 {% endif %}
                 
                 // 添加状态参数 (如果存在)
                 {% if selected_status %}
-                url += (url.endsWith('?') ? '' : '&') + 'status={{ selected_status }}';
+                url += (url.endsWith('?') ? '' : '&') + 'status={{ selected_status|urlencode|escapejs }}';
                 {% endif %}
                 
                 // 导航到构建的URL

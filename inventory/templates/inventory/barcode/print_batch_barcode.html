@@ -168,17 +168,21 @@
                 let barcodeDiv = $('<div class="barcode-item"></div>');
                 
                 // 添加条码图像
-                barcodeDiv.append('<img src="data:image/png;base64,{{ barcode_data }}" alt="{{ batch.product.name }}批次条码">');
+                barcodeDiv.append($('<img>').attr({
+                    src: 'data:image/png;base64,{{ barcode_data|escapejs }}',
+                    alt: '{{ batch.product.name|escapejs }}批次条码'
+                }));
                 
                 // 添加信息
                 let infoDiv = $('<div class="barcode-info"></div>');
                 
                 if (showProductName) {
-                    infoDiv.append('<p class="mb-0"><strong>{{ batch.product.name }}</strong></p>');
+                    const name = $('<strong>').text('{{ batch.product.name|escapejs }}');
+                    infoDiv.append($('<p class="mb-0">').append(name));
                 }
                 
                 if (showBatchNumber) {
-                    infoDiv.append('<p class="mb-0 batch-details">批次: {{ batch.batch_number }}</p>');
+                    infoDiv.append($('<p class="mb-0 batch-details">').text('批次: {{ batch.batch_number|escapejs }}'));
                 }
                 
                 if (showDates && ({{ batch.manufacturing_date|yesno:"true,false" }} || {{ batch.expiry_date|yesno:"true,false" }})) {

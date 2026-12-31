@@ -1,9 +1,10 @@
 {% extends 'inventory/base.html' %}
-{% load custom_filters %}
+{% load static custom_filters %}
 
 {% block title %}添加销售商品 - {{ block.super }}{% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'inventory/sale-selection.js' %}?v={{ ui_asset_version }}"></script>
 {{ sale.id|json_script:"sale-id" }}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -62,7 +63,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function searchProductByBarcode(barcode) {
         console.log('搜索商品，条码:', barcode);
         
-        fetch(`/api/product/search/barcode/${barcode}/`)
+        fetch(`/api/product/search/barcode/${encodeURIComponent(barcode)}/`)
             .then(response => {
                 if (!response.ok) {
                     throw new Error('网络响应错误');
@@ -91,7 +92,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function fillProductForm(product) {
         const productSelect = document.querySelector('[name="product"]');
         if (productSelect) {
-            productSelect.value = product.id;
+            productSelect.value = product.product_id ?? product.id;
         }
         
         const priceInput = document.querySelector('[name="actual_price"]');
@@ -132,7 +133,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function searchMemberByPhone(query) {
         console.log('搜索会员，查询:', query);
         
-        fetch(`/api/member/search/${query}/`)
+        fetch(`/api/member/search/${encodeURIComponent(query)}/`)
             .then(response => {
                 if (!response.ok) {
                     throw new Error('网络响应错误');
@@ -173,7 +174,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'X-CSRFToken': document.querySelector('[name="csrfmiddlewaretoken"]').value
             },
-            body: `member_id=${memberId}`
+            body: new URLSearchParams({ member_id: memberId })
         })
         .then(response => response.json())
         .then(result => {
@@ -207,88 +208,31 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     function showProductSelectionModal(products) {
-        const modalContent = document.getElementById('productSelectionContent');
-        if (!modalContent) return;
-        
-        modalContent.innerHTML = '';
-        
-        products.forEach(product => {
-            const productDiv = document.createElement('div');
-            productDiv.className = 'card mb-2';
-            productDiv.innerHTML = `
-                <div class="card-body">
-                    <h5 class="card-title">${product.name}</h5>
-                    <p class="card-text">价格: ¥${product.price} | 库存: ${product.stock}</p>
-                    <button type="button" class="btn btn-primary select-product" 
-                        data-id="${product.id}" data-price="${product.price}" 
-                        data-stock="${product.stock}" data-name="${product.name}">
-                        选择此商品
-                    </button>
-                </div>
-            `;
-            modalContent.appendChild(productDiv);
-        });
-        
-        document.querySelectorAll('.select-product').forEach(button => {
-            button.addEventListener('click', function() {
-                const productData = {
-                    id: this.getAttribute('data-id'),
-                    price: this.getAttribute('data-price'),
-                    stock: this.getAttribute('data-stock'),
-                    name: this.getAttribute('data-name')
-                };
-                
-                fillProductForm(productData);
-                
-                const modal = bootstrap.Modal.getInstance(document.getElementById('productSelectionModal'));
-                if (modal) modal.hide();
-            });
-        });
-        
-        const productModal = new bootstrap.Modal(document.getElementById('productSelectionModal'));
-        productModal.show();
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('productSelectionModal'));
+        const body = document.getElementById('productSelectionContent');
+        body.replaceChildren(...products.map(product => saleSelectionCard(
+            product.name, `价格: ¥${product.price} | 库存: ${product.stock}`,
+            'select-product', '选择此商品', () => {
+                fillProductForm(product);
+                modal.hide();
+            }
+        )));
+        modal.show();
     }
-    
+
     function showMemberSelectionModal(members) {
-        const modalContent = document.getElementById('memberSelectionContent');
-        if (!modalContent) return;
-        
-        modalContent.innerHTML = '';
-        
-        members.forEach(member => {
-            const memberDiv = document.createElement('div');
-            memberDiv.className = 'card mb-2';
-            memberDiv.innerHTML = `
-                <div class="card-body">
-                    <h5 class="card-title">${member.member_name}</h5>
-                    <p class="card-text">电话: ${member.member_phone}</p>
-                    <button type="button" class="btn btn-primary select-member" 
-                        data-id="${member.member_id}" data-name="${member.member_name}"
-                        data-discount="${member.discount_rate || 1}">
-                        选择此会员
-                    </button>
-                </div>
-            `;
-            modalContent.appendChild(memberDiv);
-        });
-        
-        document.querySelectorAll('.select-member').forEach(button => {
-            button.addEventListener('click', function() {
-                const memberId = this.getAttribute('data-id');
-                const memberName = this.getAttribute('data-name');
-                const discountRate = parseFloat(this.getAttribute('data-discount'));
-                
-                selectMember(memberId, memberName, discountRate);
-                
-                const modal = bootstrap.Modal.getInstance(document.getElementById('memberSelectionModal'));
-                if (modal) modal.hide();
-            });
-        });
-        
-        const memberModal = new bootstrap.Modal(document.getElementById('memberSelectionModal'));
-        memberModal.show();
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('memberSelectionModal'));
+        const body = document.getElementById('memberSelectionContent');
+        body.replaceChildren(...members.map(member => saleSelectionCard(
+            member.member_name, `电话: ${member.member_phone}`,
+            'select-member', '选择此会员', () => {
+                selectMember(member.member_id, member.member_name, member.discount_rate ?? 1);
+                modal.hide();
+            }
+        )));
+        modal.show();
     }
-    
+
     function showAlert(type, message) {
         const Toast = Swal.mixin({
             toast: true,
@@ -299,7 +243,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
         Toast.fire({
             icon: type,
-            title: message
+            titleText: String(message)
         });
     }
     

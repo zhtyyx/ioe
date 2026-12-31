@@ -1,17 +1,20 @@
 from datetime import date, datetime, timezone
 from unittest.mock import patch
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.test import TestCase
 from django.urls import reverse
 
 from inventory.models import Member, MemberLevel
+from inventory.permissions import setup_permissions
 
 
 class BirthdayReportTest(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user(username='birthday-report-test')
+        setup_permissions()
+        cls.user.user_permissions.add(Permission.objects.get(content_type__app_label='inventory', codename='view_reports'))
         cls.level = MemberLevel.objects.create(
             name='Birthday test', discount='1.00', points_threshold=0,
         )

@@ -149,17 +149,21 @@
                 let barcodeDiv = $('<div class="barcode-item"></div>');
                 
                 // 添加条码图像
-                barcodeDiv.append('<img src="data:image/png;base64,{{ barcode_data }}" alt="{{ product.name }}条码">');
+                barcodeDiv.append($('<img>').attr({
+                    src: 'data:image/png;base64,{{ barcode_data|escapejs }}',
+                    alt: '{{ product.name|escapejs }}条码'
+                }));
                 
                 // 添加信息
                 let infoDiv = $('<div class="barcode-info"></div>');
                 
                 if (showName) {
-                    infoDiv.append('<p class="mb-0"><strong>{{ product.name }}</strong></p>');
+                    const name = $('<strong>').text('{{ product.name|escapejs }}');
+                    infoDiv.append($('<p class="mb-0">').append(name));
                 }
                 
                 if (showPrice) {
-                    infoDiv.append('<p class="mb-0">¥{{ price }}</p>');
+                    infoDiv.append($('<p class="mb-0">').text('¥{{ price|escapejs }}'));
                 }
                 
                 barcodeDiv.append(infoDiv);
