@@ -108,16 +108,34 @@ class MemberProfileTests(RetailCase):
         self.assertEqual(self.member.level, self.level)
         self.assertFalse(MemberLevel.objects.filter(pk=gold.pk).exists())
 
-    def test_discount_range_and_single_default_on_create_and_edit(self):
+    def test_discount_range_on_create_and_edit(self):
         data = {'name': '金卡', 'discount': '0.8', 'color': 'red', 'points_threshold': 30, 'priority': 1}
         create = reverse('member_level_create')
-        for discount in ('-0.01', '1.01'):
-            response = self.client.post(create, {**data, 'discount': discount})
-            self.assertIn('discount', response.context['form'].errors)
+        for discount in ('-0.01', '0.00', '1.01'):
+            with self.subTest(discount=discount):
+                response = self.client.post(create, {**data, 'discount': discount})
+                self.assertIn('discount', response.context['form'].errors)
+        self.assertFalse(MemberLevel.objects.filter(name='金卡').exists())
+        listing = reverse('member_level_list')
+        self.assertRedirects(self.client.post(create, {**data, 'discount': '0.01'}), listing)
+        gold = MemberLevel.objects.get(name='金卡')
+        self.assertEqual(gold.discount, Decimal('0.01'))
+        edit = reverse('member_level_edit', args=[gold.pk])
+        response = self.client.post(edit, {**data, 'discount': '0.00'})
+        self.assertIn('discount', response.context['form'].errors)
+        gold.refresh_from_db()
+        self.assertEqual(gold.discount, Decimal('0.01'))
+        self.assertRedirects(self.client.post(edit, {**data, 'discount': '1.00'}), listing)
+        gold.refresh_from_db()
+        self.assertEqual(gold.discount, Decimal('1.00'))
+
+    def test_single_default_on_create_and_edit(self):
         gold = MemberLevel.objects.create(name='金卡', discount=1, points_threshold=30)
-        for url in (create, reverse('member_level_edit', args=[gold.pk])):
+        data = {'name': '贵宾', 'discount': '0.8', 'color': 'red', 'points_threshold': 30,
+                'priority': 1, 'is_default': 'on'}
+        for url in (reverse('member_level_create'), reverse('member_level_edit', args=[gold.pk])):
             with self.subTest(url=url):
-                response = self.client.post(url, {**data, 'name': '贵宾', 'is_default': 'on'})
+                response = self.client.post(url, data)
                 self.assertEqual(response.status_code, 200)
                 self.assertIn('is_default', response.context['form'].errors)
         self.assertEqual(MemberLevel.objects.get(is_default=True), self.level)

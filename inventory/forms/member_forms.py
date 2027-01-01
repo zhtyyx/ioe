@@ -94,8 +94,8 @@ class MemberLevelForm(forms.ModelForm):
     def clean_discount(self):
         """折扣率验证"""
         discount = self.cleaned_data.get('discount')
-        if discount < 0 or discount > 1:
-            raise forms.ValidationError('折扣率必须在0到1之间')
+        if not 0 < discount <= 1:
+            raise forms.ValidationError('折扣率必须大于 0 且不超过 1')
         return discount
     
     def clean(self):

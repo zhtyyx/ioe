@@ -1,10 +1,11 @@
 """Authentication, role provisioning and CSRF contracts for the single-store app."""
-from django.contrib.auth.models import Group, User
+from django.contrib import messages
+from django.contrib.auth.models import Group, Permission, User
 from django.test import Client, TestCase
 from django.urls import URLPattern, get_resolver, reverse
 
 from inventory.models import (
-    Category, Inventory, InventoryCheck, InventoryTransaction, Member, MemberTransaction,
+    Category, Inventory, InventoryCheck, InventoryTransaction, Member, MemberLevel, MemberTransaction,
     Product, RechargeRecord, Sale,
 )
 from inventory.permissions import ROLES, setup_permissions
@@ -69,6 +70,52 @@ class RoleTests(TestCase):
         stock.refresh_from_db()
         self.assertEqual(stock.quantity, 16)
         self.assertEqual(InventoryTransaction.objects.get().operator, check.approved_by)
+
+
+class BarcodeProductTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('catalog', password='retail-tests')
+        self.user.user_permissions.add(Permission.objects.get(
+            content_type__app_label='inventory', codename='add_product',
+        ))
+        self.assertTrue(self.client.login(username=self.user.username, password='retail-tests'))
+        self.url = reverse('barcode_product_create')
+        self.data = {
+            'name': '绿茶', 'category': Category.objects.create(name='茶叶').pk,
+            'barcode': 'TEA-001', 'price': 8, 'cost': 3,
+        }
+
+    def test_add_product_alone_cannot_set_positive_stock(self):
+        response = self.client.post(self.url, {**self.data, 'initial_stock': 9999})
+        self.assertRedirects(response, reverse('index'), fetch_redirect_response=False)
+        self.assertTrue(any(message.level == messages.ERROR and 'change_inventory' in str(message)
+                            for message in messages.get_messages(response.wsgi_request)))
+        for model in (Product, Inventory, InventoryTransaction):
+            self.assertFalse(model.objects.exists())
+
+    def test_add_product_alone_can_create_with_zero_stock(self):
+        self.assertContains(self.client.get(self.url),
+                            '<input type="number" name="initial_stock" id="id_initial_stock" '
+                            'class="form-control" min="0" value="0" readonly>', html=True)
+        response = self.client.post(self.url, {**self.data, 'initial_stock': 0})
+        self.assertRedirects(response, reverse('product_list'), fetch_redirect_response=False)
+        product = Product.objects.get(barcode=self.data['barcode'])
+        self.assertEqual(Inventory.objects.get(product=product).quantity, 0)
+        self.assertFalse(InventoryTransaction.objects.exists())
+
+    def test_initial_stock_is_received_exactly_once(self):
+        self.user.user_permissions.add(Permission.objects.get(
+            content_type__app_label='inventory', codename='change_inventory',
+        ))
+        self.assertContains(self.client.get(self.url),
+                            '<input type="number" name="initial_stock" id="id_initial_stock" '
+                            'class="form-control" min="0" value="1">', html=True)
+        response = self.client.post(self.url, {**self.data, 'initial_stock': 4})
+        self.assertRedirects(response, reverse('product_list'), fetch_redirect_response=False)
+        product = Product.objects.get(barcode=self.data['barcode'])
+        self.assertEqual(Inventory.objects.get(product=product).quantity, 4)
+        receipt = InventoryTransaction.objects.get(product=product)
+        self.assertEqual((receipt.transaction_type, receipt.quantity, receipt.operator), ('IN', 4, self.user))
 
 
 class AccessTests(RetailCase):
@@ -149,8 +196,15 @@ class AccessTests(RetailCase):
     def test_account_without_permissions_cannot_write(self):
         account = User.objects.create_user('no-writes', password='retail-tests')
         self.assertTrue(self.client.login(username=account.username, password='retail-tests'))
+        self.assertFalse(account.get_all_permissions())
         data = {'name': '新商品', 'category': self.category.pk, 'barcode': 'NO-WRITE', 'price': 8, 'cost': 3}
         for name, args, payload in (
+            ('member_level_create', [], {'name': '新等级', 'discount': '0.00', 'points_threshold': 0,
+                                         'priority': 1, 'color': 'blue'}),
+            ('barcode_product_create', [], {**data, 'initial_stock': 9999}),
+            ('member_create', [], {'name': '新会员', 'phone': '13800000000', 'gender': 'O', 'level': self.level.pk}),
+            ('sale_create', [], {'products[0][id]': self.product.pk, 'products[0][price]': 10,
+                                 'products[0][quantity]': 1, 'payment_method': 'cash', 'member': self.member.pk}),
             ('product_create', [], data), ('barcode_product_create', [], data),
             ('product_edit', [self.product.pk], data), ('product_delete', [self.product.pk], {}),
             ('product_import', [], {}), ('category_create', [], {'name': '新分类'}),
@@ -158,8 +212,6 @@ class AccessTests(RetailCase):
             ('category_delete', [self.category.pk], {}),
             ('member_add_ajax', [], {'name': '新会员', 'phone': '13800000000'}),
             ('member_delete', [self.member.pk], {}),
-            ('sale_create', [], {'products[0][id]': self.product.pk, 'products[0][price]': 10,
-                                 'products[0][quantity]': 1, 'payment_method': 'cash'}),
         ):
             with self.subTest(name=name):
                 response = self.client.post(reverse(name, args=args), payload)
@@ -167,9 +219,12 @@ class AccessTests(RetailCase):
         self.assertEqual(Product.objects.get().name, self.product.name)
         self.assertTrue(Product.objects.get().is_active)
         self.assertEqual(Category.objects.get().name, self.category.name)
+        self.assertEqual(MemberLevel.objects.get(), self.level)
         self.assertTrue(Member.objects.get().is_active)
         self.assertFalse(Sale.objects.exists())
+        self.assertFalse(InventoryTransaction.objects.exists())
         self.assertStock(10)
+        self.assertAccount()
 
     def test_role_boundaries_for_catalog_and_checkout(self):
         setup_permissions()

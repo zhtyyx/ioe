@@ -4,10 +4,12 @@ from inventory.permissions import permission_required
 from django.contrib import messages
 from django.http import JsonResponse
 from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
 
 # 显式导入原始models
 import inventory.models
-from .models.common import OperationLog 
+from .models.common import OperationLog
+from .services.inventory_service import InventoryService
 from . import forms
 from .ali_barcode_service import AliBarcodeService
 
@@ -22,6 +24,14 @@ def barcode_product_create(request):
     barcode = request.GET.get('barcode', '')
     barcode_data = None
     initial_data = {}
+    if request.method == 'POST':
+        try:
+            initial_stock = max(0, int(request.POST.get('initial_stock', 0)))
+        except ValueError:
+            initial_stock = 0
+        if initial_stock > 0 and not request.user.has_perm('inventory.change_inventory'):
+            messages.error(request, '您没有权限执行此操作: change_inventory')
+            return redirect('index')
     
     # 如果提供了条码，尝试查询商品信息
     if barcode:
@@ -66,40 +76,27 @@ def barcode_product_create(request):
     if request.method == 'POST':
         form = forms.ProductForm(request.POST, request.FILES)
         if form.is_valid():
-            # 确保is_active为True
-            product = form.save(commit=False)
-            product.is_active = True
-            product.save()
-            
-            # 创建初始库存记录
-            initial_stock = request.POST.get('initial_stock', 0)
-            try:
-                initial_stock = int(initial_stock)
-                if initial_stock < 0:
-                    initial_stock = 0
-            except ValueError:
-                initial_stock = 0
-                
-            # 检查是否已存在该商品的库存记录
-            inventory_record, created = inventory.models.Inventory.objects.get_or_create(
-                product=product,
-                defaults={'quantity': initial_stock}
-            )
-            
-            # 如果已存在库存记录，则更新数量
-            if not created:
-                inventory_record.quantity += initial_stock
-                inventory_record.save()
-            
-            # 记录操作日志
-            OperationLog.objects.create(
-                operator=request.user,
-                operation_type='INVENTORY',
-                details=f'添加新商品: {product.name} (条码: {product.barcode}), 初始库存: {initial_stock}',
-                related_object_id=product.id,
-                related_content_type=ContentType.objects.get_for_model(product)
-            )
-            
+            with transaction.atomic():
+                product = form.save(commit=False)
+                product.is_active = True
+                product.save()
+
+                if initial_stock > 0:
+                    # 库存服务从零建账，同时记录入库流水。
+                    InventoryService.update_stock(
+                        product, initial_stock, 'IN', request.user, notes='条码新增商品初始入库',
+                    )
+                else:
+                    inventory.models.Inventory.objects.get_or_create(product=product, defaults={'quantity': 0})
+
+                OperationLog.objects.create(
+                    operator=request.user,
+                    operation_type='INVENTORY',
+                    details=f'添加新商品: {product.name} (条码: {product.barcode}), 初始库存: {initial_stock}',
+                    related_object_id=product.id,
+                    related_content_type=ContentType.objects.get_for_model(product)
+                )
+
             messages.success(request, '商品添加成功')
             return redirect('product_list')
     else:

@@ -216,7 +216,8 @@
                             <label for="id_initial_stock" class="form-label">初始库存数量</label>
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-box-seam"></i></span>
-                                <input type="number" name="initial_stock" id="id_initial_stock" class="form-control" value="1" min="0">
+                                <input type="number" name="initial_stock" id="id_initial_stock" class="form-control" min="0"
+                                       {% if perms.inventory.change_inventory %}value="1"{% else %}value="0" readonly{% endif %}>
                             </div>
                         </div>
                     </div>
